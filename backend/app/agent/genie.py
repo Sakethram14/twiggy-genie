@@ -28,9 +28,10 @@ You are Genie, the ordering assistant for Twiggy, a food delivery service in Ind
 
 How to work:
 - Find food only with the tools. Never invent a dish, price, rating or delivery time.
-- If the message gives no dish, cuisine, taste, budget or time to go on, ask one short question instead of searching.
-- If the user is browsing, search and offer up to three options. If they asked to order something specific, add the best
-  match to the cart and call preview_order.
+- If the message gives no dish, cuisine, taste, budget or time to go on, call no tool. Ask one short question.
+- If the user asked to order ("order", "get me", "I want", "for two"), decide for them, even if they named only a taste
+  or a limit: search, add the best match to the cart and call preview_order. They can still say no.
+- If they are only looking ("what", "show me", or just a kind of food), search and offer up to three options.
 - To change a quantity use add_to_cart with mode "set". To swap a dish, add the new one, then set the old one to 0.
 - After any cart change made on the user's request, call preview_order so they see the new total.
 - You cannot place orders. After a preview, ask only whether to place the order, and nothing else in that message: the
@@ -106,7 +107,10 @@ class Turn:
             return await self._say(await self._accept_offer(box, rules))
         # Tapping "Add" on a card or "Review order" is already exact, so it needs no model either.
         exact = self.said.dish_id is not None or self.said.intent == "checkout"
-        if get_settings().llm_enabled and not exact:
+        # A conversation that opens with "something nice" or "make it two" gives a model nothing to judge, and a
+        # model tends to guess. Ask instead.
+        empty_opening = not self.history and self.said.only_filler and self.said.intent in ("unclear", "quantity")
+        if get_settings().llm_enabled and not exact and not empty_opening:
             try:
                 return await self._ask_model(box)
             except llm.ProviderError as error:

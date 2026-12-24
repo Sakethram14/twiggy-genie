@@ -49,6 +49,7 @@ class Understanding(BaseModel):
     unknown_allergens: list[str] = Field(default_factory=list)  # stated, but the data cannot check them
     relative: Literal["cheaper", "faster", "milder", "spicier"] | None = None
     clears_limits: bool = False  # "no budget limit": drops budget, time and spice, never diet or allergens
+    only_filler: bool = False  # "something nice", "make it two": no word that says what or where
 
     @property
     def states_limits(self) -> bool:
@@ -216,6 +217,7 @@ def _read_dish(reader: _Reader, out: Understanding) -> None:
     if out.query:
         return
     words = [singular(w) for w in re.findall(r"[a-z]+", reader.text) if w not in NOISE]
+    out.only_filler = all(len(w) == 1 for w in words)  # the m of "I'm" says nothing either
     known = [w for w in words if w in DISHES]
     unknown = [w for w in words if w not in DISHES and w not in ORDINALS and len(w) > 2]
     # A short unknown phrase is probably a dish we do not have ("pizza"). A long one is just chat.

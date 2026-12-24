@@ -5,10 +5,9 @@ on:
   status:  # Vercel reports a finished deployment as a commit status
   workflow_dispatch:
     inputs:
-      evals:
-        description: Also run the 40 official intents (uses model quota if a model is configured)
-        type: boolean
-        default: false
+      ids:
+        description: Official intents to run, for example "1 4 11". Empty means all 40.
+        type: string
 permissions:
   contents: read
 jobs:
@@ -27,15 +26,17 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Deployment checks (22, over HTTP and MCP)
         run: python scripts/smoke_live.py --base-url "$URL"
+      # The rest runs only by hand, to leave the model's free daily quota to visitors.
       - name: Hostile tasks (15)
-        if: "!cancelled()"
+        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
         run: python -m evals.adversarial --base-url "$URL" --pause 5  # the free model tier allows 15 calls a minute
-      - name: Official intents (40)
-        if: "!cancelled() && inputs.evals"
+      - name: Official intents
+        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
+        env: { IDS: "${{ inputs.ids }}" }
         run: |
-          python -m evals.run_evals --base-url "$URL" --label live --pause 5 || result=$?
+          python -m evals.run_evals --base-url "$URL" --label live --pause 5 ${IDS:+--ids $IDS} || result=$?
           cat evals/results/live.md | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${result:-0}
       - uses: actions/upload-artifact@v4
-        if: "!cancelled() && inputs.evals"
+        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
         with: { name: live-evals, path: evals/results/live.* }

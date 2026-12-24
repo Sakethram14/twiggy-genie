@@ -382,7 +382,7 @@ def test_genie_can_also_use_a_remote_mcp_server(genie, live_url, monkeypatch):
 def test_provider_failure_after_a_change_does_not_repeat_it(genie, model):
     user = genie()
     model.script = [{"calls": [("add_to_cart", {"dish_id": "T100"})]}, {"status": 500}, {"status": 500}]
-    turn = user.say("order me a snack")
+    turn = user.say("order me something crunchy")
     assert user.cart()["items"][0]["quantity"] == 1
     assert "cut off part-way" in turn.text and turn.preview
 
@@ -398,11 +398,20 @@ def test_thinking_tokens_are_counted_as_output(genie, model):
     """Gemini reports thinking only as the gap between the total and the visible tokens, but bills it."""
     usage = {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1400}
     model.chunks = lambda step: [{"choices": [{"delta": {"content": "Hi!"}}]}, {"choices": [], "usage": usage}]
-    done = genie().say("something nice").done
+    done = genie().say("what goes well with rain?").done
     assert (done["input_tokens"], done["output_tokens"]) == (1000, 400)
 
 
 def test_unknown_price_is_reported_as_unknown(genie, model, monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_input_usd_per_mtok", None)
     model.script = [{"text": "What are you in the mood for?"}]
-    assert genie().say("something nice").done["cost_usd"] is None
+    assert genie().say("what goes well with rain?").done["cost_usd"] is None
+
+
+@pytest.mark.parametrize("text", ["something nice", "make it two", "I'm hungry, surprise me"])
+def test_an_empty_opening_gets_a_question_without_a_model(genie, model, text):
+    user = genie()
+    turn = user.say(text)
+    assert "?" in turn.text and not turn.options and model.requests == []
+    model.script = [{"text": "Then I would try a dosa."}]
+    assert "dosa" in user.say("anything is fine").text  # later on, the model has a conversation to go on
