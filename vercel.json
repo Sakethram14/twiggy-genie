@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["sin1"],
+  "buildCommand": "python scripts/vercel_build.py",
+  "functions": {
+    "server.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{frontend/node_modules/**,frontend/src/**,backend/tests/**,docs/**,evals/**}"
+    }
+  }
+}

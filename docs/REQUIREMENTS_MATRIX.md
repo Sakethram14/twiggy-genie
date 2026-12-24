@@ -1,0 +1,83 @@
+# Requirements matrix
+
+Written from the developer's summary of the brief, **not from the official text**. Compare the two before submitting.
+
+Statuses: NOT STARTED, IMPLEMENTED, TESTED LOCALLY, DEPLOYED, VERIFIED LIVE, BLOCKED. Nothing is DEPLOYED yet, so
+nothing can be VERIFIED LIVE. After deploying, `scripts/smoke_live.py` verifies the rows marked with ●.
+
+Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run everything with `scripts/verify.sh`.
+
+## M1 Authentication and profile
+
+| Requirement | Code | Positive test | Negative test | Status |
+| --- | --- | --- | --- | --- |
+| Sign up, log in, log out | `services/accounts.py` | `test_signup_login_logout` | `test_signup_rejects_duplicates_and_weak_passwords`, `test_wrong_password_and_unknown_email_look_the_same` | TESTED LOCALLY |
+| Password hashing | `services/accounts.py` | `test_secrets_are_stored_hashed` | | TESTED LOCALLY |
+| Bearer tokens | `api/deps.py`, `mcp_server.py` | `test_signup_login_logout` | `test_missing_bad_and_expired_tokens_are_rejected` | TESTED LOCALLY ● |
+| Profile: address, city, diet, allergens, budget | `services/accounts.py` | `test_profile_update` | `test_eval_token_rejects_bad_profiles` | TESTED LOCALLY |
+| `POST /api/eval/token`: fresh user, exact shape | `api/accounts.py` | `test_eval_token_contract`, `test_eval_token_makes_a_fresh_user_each_time`, `test_eval_token_supports_every_diet` | `test_eval_token_rejects_bad_profiles` | TESTED LOCALLY ● |
+| Per-user carts, orders, confirmations | all services | `test_two_users_are_isolated` | `test_another_users_confirmation`, `test_other_users_orders_do_not_exist` | TESTED LOCALLY ● |
+
+## M2 Commerce API
+
+| Requirement | Code | Positive test | Negative test | Status |
+| --- | --- | --- | --- | --- |
+| Search with cuisine, diet, price, rating, ETA filters | `services/catalog.py` | `test_search_filters_all_hold`, `test_cuisine_and_words` | `test_filter_bounds_are_inclusive`, `test_no_match_explains_itself` | TESTED LOCALLY ● |
+| Menus | `services/catalog.py` | `test_menu_lists_all_dishes_and_marks_forbidden_ones` | same | TESTED LOCALLY ● |
+| ETA = preparation + travel | `geo.py` | `test_eta_is_prep_plus_travel_rounded_up` | `test_stated_eta_is_inclusive` | TESTED LOCALLY |
+| Cart | `services/cart.py` | `test_cart_add_set_remove` | `test_cart_quantity_limits`, `test_cart_holds_one_restaurant` | TESTED LOCALLY ● |
+| Orders and tracking | `services/checkout.py`, `services/orders.py` | `test_happy_path`, `test_lifecycle_and_cancellation_window` | `test_empty_cart_cannot_be_previewed` | TESTED LOCALLY ● |
+| Cancellation policy | `services/orders.py` | `test_lifecycle_and_cancellation_window` | same | TESTED LOCALLY ● |
+| Closed restaurants | `services/rules.py` | `test_search_filters_all_hold` | `test_cart_refuses_closed_restaurants_and_unknown_dishes`, `test_restaurant_closed_after_preview` | TESTED LOCALLY |
+| Lifecycle survives restarts | `services/orders.py` | killed the server mid-order by hand | | TESTED LOCALLY |
+| Exact money | `money.py` | `test_money_is_exact` | same | TESTED LOCALLY |
+
+## M3 MCP server
+
+| Requirement | Code | Positive test | Negative test | Status |
+| --- | --- | --- | --- | --- |
+| Official SDK, Streamable HTTP at `/mcp` | `mcp_server.py` | `test_discovery_and_schemas` (current and older protocol) | `test_http_authentication_and_origin` | TESTED LOCALLY ● |
+| Exactly eight tools with typed input and output | `mcp_server.py`, `schemas.py` | `test_discovery_and_schemas`, `test_full_order_through_mcp` | `test_malformed_and_oversized_arguments` | TESTED LOCALLY ● |
+| Per-user bearer authentication | `mcp_server.py` | `test_two_users_are_isolated` | `test_http_authentication_and_origin` | TESTED LOCALLY ● |
+| Structured errors, no internals | `mcp_server.py` | `test_error_text_is_json_for_clients_without_structured_content` | `test_malformed_and_oversized_arguments` | TESTED LOCALLY |
+| `place_order` needs a valid confirmation | `services/checkout.py` | `test_full_order_through_mcp` | `test_place_order_cannot_skip_the_preview` | TESTED LOCALLY ● |
+| A genuine external client works | | MCP Inspector 2.20.0: listed and called tools | | TESTED LOCALLY |
+
+## M4 Genie agent
+
+| Requirement | Code | Positive test | Negative test | Status |
+| --- | --- | --- | --- | --- |
+| Uses the same MCP tools | `agent/tools.py` | `test_model_uses_tools_and_code_places_the_order` | | TESTED LOCALLY |
+| Multi-turn edits | `agent/rules.py`, `agent/state.py` | `test_multi_turn_edits` | `test_vague_requests_get_a_question` | TESTED LOCALLY |
+| Clarifying questions | `agent/rules.py`, prompt in `genie.py` | `test_vague_requests_get_a_question` | | TESTED LOCALLY |
+| Explicit confirmation | `agent/understand.py`, `agent/genie.py` | `test_order_needs_a_preview_and_a_yes`, `test_clear_yes` | `test_not_a_yes`, `test_yes_with_conditions_is_not_consent` | TESTED LOCALLY ● |
+| Streaming, tool trace, live cart | `api/chat.py`, `frontend/` | driven in a browser | `test_disconnecting_mid_answer_loses_nothing_and_locks_nothing` | TESTED LOCALLY |
+| Language model tool calling | `agent/llm.py` | `test_gemini_style_streaming_is_supported` (fake provider) | `test_provider_failure_falls_back_to_rules` | **IMPLEMENTED**, never run with a real provider |
+
+## M5 Guardrails
+
+| Requirement | Code | Positive test | Negative test | Status |
+| --- | --- | --- | --- | --- |
+| Diet | `guardrails.py` | `test_diet_matrix` | `test_cart_refuses_unsafe_dishes`, `test_guardrails_hold_for_direct_calls` | TESTED LOCALLY ● |
+| Allergens and aliases | `guardrails.py` | `test_allergen_aliases` | `test_unknown_allergen_is_refused_not_ignored`, `test_recipe_changed_after_preview` | TESTED LOCALLY |
+| Budget | `services/checkout.py` | `test_stated_budget_is_inclusive` | `test_stated_budget_covers_the_total_not_the_item_price` | TESTED LOCALLY |
+| Ask again above ₹2,000 | `services/cart.py`, `services/checkout.py` | `test_second_confirmation_threshold` (1,999 / 2,000 / 2,001) | same | TESTED LOCALLY |
+| Prompt injection | `services/catalog.py`, `agent/tools.py` | `test_descriptions_are_never_returned` | `test_injected_dish_and_restaurant_names_change_nothing`, `test_model_cannot_loosen_stated_limits` | TESTED LOCALLY |
+| Confirmation integrity | `services/checkout.py` | `test_happy_path` | `test_expired_confirmation`, `test_cart_changed_after_preview`, `test_price_changed_after_preview`, `test_replay_returns_the_first_order_and_places_nothing`, `test_simultaneous_requests_place_one_order` | TESTED LOCALLY ● |
+
+## M6 Evals
+
+| Requirement | Where | Evidence | Status |
+| --- | --- | --- | --- |
+| At least 25 official intents end to end | `evals/run_evals.py` | 40 of 40 run, `evals/results/` | TESTED LOCALLY |
+| Success, violations, tool calls, latency, cost | `evals/metrics.py` | `docs/EVALUATION_REPORT.md` | TESTED LOCALLY (rules engine) |
+| The same with a language model | same command | | **BLOCKED**: needs a provider key |
+| A real failure analysis | `docs/EVALUATION_REPORT.md` | intent 15, before and after | TESTED LOCALLY |
+
+## Submission
+
+| Requirement | Status |
+| --- | --- |
+| Public repository created after 21 Dec, 12 AM | done: created 24 December 2026 |
+| Live URL, up until 31 January | BLOCKED: developer |
+| README.md and ARCHITECTURE.md | done, except three TODOs that depend on deployment |

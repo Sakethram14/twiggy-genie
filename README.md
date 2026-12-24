@@ -1,0 +1,187 @@
+# Twiggy Genie
+
+**Understands preferences. Respects constraints. Never orders without consent.**
+
+Order food by asking for it. Twiggy is a fictional delivery platform in six Indian cities. Its catalogue, cart and
+orders are exposed as eight MCP tools, so any assistant that speaks MCP can order. Genie is Twiggy's own assistant, and
+it uses those same tools.
+
+> "Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."
+
+| | |
+| --- | --- |
+| Live app | **TODO: add the URL after deploying** |
+| MCP server | `<live app>/mcp` |
+| Repository | https://github.com/Sakethram14/twiggy-genie |
+| Built for | India AI Open, Round 2, AI Engineer (Build) |
+
+![Genie waiting for a yes](docs/images/waiting-for-yes.png)
+
+## What it does
+
+- **Finds food within your limits.** Diet, allergens, budget, delivery time, spice and rating, all checked in code.
+- **Holds a conversation.** "Make it two", "swap the paneer for something less spicy", "300 ke andar kuch dikhao".
+- **Asks before acting.** Vague requests get one question. Every order needs a preview and an explicit yes. Orders above
+  ₹2,000, or above your usual budget, need two.
+- **Shows its work.** Each answer lists the real MCP calls behind it, with inputs, outputs and timing.
+- **Tracks orders live** over server-sent events, in the chat and next to it.
+- **Works from other assistants.** Same tools, same rules: the safety is in the server, not in Genie's prompt.
+- **Keeps answering without a model.** If the language model is missing or fails, a built-in rules engine takes over,
+  and the app says so.
+
+## How it is built
+
+One Python application serves the web app, the REST API, the MCP server and the agent. PostgreSQL holds all state, so
+any number of copies can run side by side. It is deployed on Vercel.
+
+```mermaid
+flowchart LR
+  Browser[Web app] -->|chat, SSE| Genie[Genie agent]
+  Browser -->|REST| API[Commerce API]
+  Other[Claude Code, Cursor,<br>MCP Inspector ...] -->|Streamable HTTP| MCP[MCP server<br>8 tools]
+  Genie -->|MCP client,<br>user's own token| MCP
+  Genie <-->|chat completions| LLM[(Model provider)]
+  MCP --> Services[Domain services<br>and guardrails]
+  API --> Services
+  Services --> DB[(PostgreSQL)]
+```
+
+Python 3.13, FastAPI, SQLAlchemy, Alembic, PostgreSQL 16, the official MCP SDK (v2), React 19, TypeScript, Vite and
+Tailwind CSS. [ARCHITECTURE.md](ARCHITECTURE.md) explains the design and [docs/DECISIONS.md](docs/DECISIONS.md) the
+trade-offs.
+
+## Run it
+
+**With Docker** (nothing else needed):
+
+```bash
+docker compose up --build      # then open http://localhost:8000
+```
+
+**Without Docker** (Python 3.11+, Node 22+, PostgreSQL 14+):
+
+```bash
+createdb twiggy
+cp .env.example .env                      # set DATABASE_URL, and optionally the LLM_* values
+
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+(cd frontend && npm ci && npm run build)
+
+cd backend && ./start.sh                  # migrates, loads the dataset, serves on port 8000
+```
+
+For frontend work, run `npm run dev` in `frontend/` as well. It forwards API calls to port 8000.
+
+The dataset is loaded on every start by `python -m app.seed`. It upserts by the original ids, so repeating it is safe.
+
+**Language model.** Genie works with any OpenAI-compatible endpoint that supports tool calling. Set `LLM_BASE_URL`,
+`LLM_API_KEY` and `LLM_MODEL`. `.env.example` is filled in for Gemini. Leave them empty to use the rules engine.
+
+## Connect another assistant over MCP
+
+- **URL:** `<live app>/mcp` (Streamable HTTP, protocol versions up to 2026-07-28 and the older handshake versions)
+- **Header:** `Authorization: Bearer <token>`
+
+In the web app, open *Use Twiggy from another assistant* to create a token for your account. For a throwaway user:
+
+```bash
+curl -X POST <live app>/api/eval/token -H 'Content-Type: application/json' \
+  -d '{"diet": "veg", "allergens": ["peanuts"], "city": "Hyderabad", "budget": 500}'
+# {"token": "twg_..."}
+```
+
+Every call creates a new user with that profile. `diet` is `veg`, `nonveg`, `jain` or `eggetarian`. `allergens` and
+`budget` are optional.
+
+```bash
+# Claude Code
+claude mcp add --transport http twiggy <live app>/mcp --header "Authorization: Bearer twg_..."
+
+# MCP Inspector, from the command line
+npx @modelcontextprotocol/inspector --cli <live app>/mcp --transport http \
+  --header "Authorization: Bearer twg_..." --method tools/list
+```
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants` | Open restaurants in the user's city with their best matching, allowed dishes |
+| `get_menu` | One restaurant's full menu; dishes the user cannot have are marked with the reason |
+| `add_to_cart` | Add, set a quantity, remove (`set` to 0) or start over (`replace_cart`) |
+| `view_cart` | The cart, its total and warnings |
+| `preview_order` | Validate everything and return a one-time `confirmation_id` |
+| `place_order` | Spend a `confirmation_id`. Above ₹2,000 it returns a second id instead of ordering |
+| `track_order` | Status and timeline |
+| `cancel_order` | Possible until the kitchen starts cooking |
+
+Failures come back as `isError` with `{"error": {"code", "message", "details"}}`.
+
+## Safety guarantees
+
+These hold for any client, including one whose model has been manipulated:
+
+1. A dish that breaks the saved diet or allergens cannot enter a cart or an order.
+2. No order exists without a preview. Its `confirmation_id` works once, for 10 minutes, for one user, one exact cart,
+   one total and one address.
+3. All rules run again at the moment of ordering, in the same transaction that creates the order.
+4. An order above ₹2,000 needs two separate `place_order` calls with two different ids.
+5. Restaurant descriptions, eight of which contain prompt injections, never leave the database.
+6. Users cannot see or affect each other's carts, confirmations, orders or conversations.
+
+What we do **not** claim: allergen labels are the restaurant's own, and cross-contamination is unknown. A server cannot
+prove that a human said yes to a third-party assistant; Genie enforces that part itself. See
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
+## Tests and evals
+
+```bash
+TEST_DATABASE_URL=postgresql://twiggy:twiggy@localhost:5432/twiggy_test ./scripts/verify.sh   # wipes that database
+
+# Against a running server, local or deployed:
+python -m evals.run_evals --base-url http://localhost:8000      # the 40 official intents; --limit 25 for fewer
+python -m evals.adversarial --base-url http://localhost:8000    # 15 hostile tasks
+python scripts/smoke_live.py --base-url http://localhost:8000   # 22 deployment checks
+```
+
+Rules engine, all 40 official intents, local server and database, 24 December 2026:
+
+| Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost |
+| --- | --- | --- | --- | --- |
+| 40/40 | 0/40 | 4.78 | 88 / 135 ms | no model called |
+
+**TODO: add the row for your language model** by running the evals with `LLM_*` set. The 40 intents are only 12 distinct
+sentences and the rules engine was developed against them, so read 40/40 as "the known cases work", not as a general
+success rate. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+
+## Example conversation
+
+Recorded with the rules engine (Bengaluru, vegetarian, peanut allergy):
+
+```text
+You    order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
+Genie  I picked Mysore Masala Dosa (Regular) from Sweet Corner 85. Total ₹272, about 20 min.
+       Nothing is ordered yet. Shall I place it?
+You    make it two
+Genie  Changed to 2. But I can't take it further: the total ₹544 is over the ₹300 limit for this order.
+You    actually, keep it under ₹650
+Genie  2 × Mysore Masala Dosa (Regular). Total ₹544, about 20 min. Nothing is ordered yet. Shall I place it?
+You    yes
+Genie  Done. Order TWG-... is placed with Sweet Corner 85, about 20 minutes.
+```
+
+## Limitations and next steps
+
+Main limits: delivery times use straight-line distance, orders move through a compressed simulator, and the MCP server
+uses bearer tokens rather than OAuth. The full list is in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
+Next: OAuth so hosted assistants can connect in one click, MCP elicitation so the server can ask the human directly for
+the second yes, and a larger set of real multi-turn conversations to evaluate against.
+
+## Documents
+
+[Architecture](ARCHITECTURE.md) · [Dataset analysis](docs/DATASET_ANALYSIS.md) ·
+[Requirements matrix](docs/REQUIREMENTS_MATRIX.md) · [Decisions](docs/DECISIONS.md) ·
+[Threat model](docs/THREAT_MODEL.md) · [Adversarial review](docs/ADVERSARIAL_REVIEW.md) ·
+[Evaluation report](docs/EVALUATION_REPORT.md) · [Deployment](docs/DEPLOYMENT.md) ·
+[Walkthrough](docs/WALKTHROUGH.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) ·
+[Progress](docs/PROGRESS.md) · [Blockers](docs/BLOCKERS.md)

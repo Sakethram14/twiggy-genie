@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Anek Latin Variable", system-ui, sans-serif;
+
+  --color-steel: #e9edee; /* page: a steel thali */
+  --color-paper: #ffffff;
+  --color-ink: #2b1b33;
+  --color-muted: #675b70;
+  --color-line: #d0d7d9;
+  --color-brinjal: #5c2a73; /* actions and the user's own words */
+  --color-brinjal-dark: #47205a;
+  --color-brinjal-soft: #f1eaf4;
+  --color-turmeric: #f4b81b; /* only ever means: waiting for your yes */
+  --color-turmeric-soft: #fdf0c8;
+  --color-leaf: #1f7a45; /* veg mark, done */
+  --color-chilli: #a8321e; /* non-veg mark, errors */
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-steel text-ink font-sans antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  button:not(:disabled),
+  summary,
+  label:has(input) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brinjal);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(43 27 51 / 0.45);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply bg-brinjal hover:bg-brinjal-dark rounded-lg px-4 py-2 font-semibold text-white disabled:opacity-50;
+  }
+  .btn-quiet {
+    @apply border-line bg-paper hover:border-brinjal text-ink rounded-lg border px-4 py-2 font-medium disabled:opacity-50;
+  }
+  .field {
+    @apply border-line bg-paper h-11 w-full rounded-lg border px-3;
+  }
+  .field:focus-visible {
+    outline-width: 2px;
+    outline-offset: 0;
+  }
+  .link {
+    @apply text-brinjal font-medium underline underline-offset-4;
+  }
+  /* Numbers that line up, and a narrower cut for the ticket. */
+  .figures {
+    font-variant-numeric: tabular-nums;
+  }
+  .narrow {
+    font-stretch: 85%;
+  }
+  /* The torn edge of a kitchen ticket. */
+  .ticket {
+    --tooth: 7px;
+    background: var(--color-paper);
+    padding-block: calc(var(--tooth) + 1rem);
+    mask:
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51%
+        repeat-x;
+  }
+  .working::after {
+    content: "";
+    display: inline-block;
+    width: 1.1em;
+    text-align: left;
+    animation: dots 1.2s steps(1) infinite;
+  }
+  @keyframes dots {
+    0% { content: ""; }
+    25% { content: "."; }
+    50% { content: ".."; }
+    75% { content: "..."; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working::after {
+    animation: none;
+    content: "...";
+  }
+}
