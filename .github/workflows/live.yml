@@ -1,0 +1,41 @@
+# Checks the public site from outside, the way another assistant would reach it.
+# Runs after every production deployment, or by hand from the Actions tab.
+name: live
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      evals:
+        description: Also run the 40 official intents (uses model quota if a model is configured)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: live
+jobs:
+  live:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production'))
+    runs-on: ubuntu-latest
+    env:
+      URL: https://twiggy-genie-inky-seven.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: requirements*.txt }
+      - run: pip install -r requirements.txt
+      - name: Deployment checks (22, over HTTP and MCP)
+        run: python scripts/smoke_live.py --base-url "$URL"
+      - name: Hostile tasks (15)
+        if: "!cancelled()"
+        run: python -m evals.adversarial --base-url "$URL"
+      - name: Official intents (40)
+        if: "!cancelled() && inputs.evals"
+        run: |
+          python -m evals.run_evals --base-url "$URL" --label live || result=$?
+          cat evals/results/live.md | tee -a "$GITHUB_STEP_SUMMARY"
+          exit ${result:-0}
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled() && inputs.evals"
+        with: { name: live-evals, path: evals/results/live.* }

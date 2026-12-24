@@ -31,11 +31,14 @@ log in to Vercel.
 ## Check it from outside
 
 ```bash
-export URL=https://...
+export URL=https://twiggy-genie-inky-seven.vercel.app
 python scripts/smoke_live.py --base-url $URL       # 22 checks
 python -m evals.adversarial --base-url $URL        # 15 attacks
 python -m evals.run_evals --base-url $URL          # 40 intents; writes evals/results/
 ```
+
+GitHub Actions runs the first two after every production deployment (`.github/workflows/live.yml`). Start it by hand with
+"evals" ticked to include the third.
 
 `smoke_live.py` prints which engine answered. If it says `rules` although a key is set, look for `llm_failed` in the Vercel
 logs: it contains the provider's own message.

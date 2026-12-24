@@ -10,8 +10,8 @@ it uses those same tools.
 
 | | |
 | --- | --- |
-| Live app | **TODO: add the URL after deploying** |
-| MCP server | `<live app>/mcp` |
+| Live app | https://twiggy-genie-inky-seven.vercel.app |
+| MCP server | `https://twiggy-genie-inky-seven.vercel.app/mcp` |
 | Repository | https://github.com/Sakethram14/twiggy-genie |
 | Built for | India AI Open, Round 2, AI Engineer (Build) |
 
@@ -80,13 +80,13 @@ The dataset is loaded on every start by `python -m app.seed`. It upserts by the 
 
 ## Connect another assistant over MCP
 
-- **URL:** `<live app>/mcp` (Streamable HTTP, protocol versions up to 2026-07-28 and the older handshake versions)
+- **URL:** `https://twiggy-genie-inky-seven.vercel.app/mcp` (Streamable HTTP, protocol versions up to 2026-07-28 and the older handshake versions)
 - **Header:** `Authorization: Bearer <token>`
 
 In the web app, open *Use Twiggy from another assistant* to create a token for your account. For a throwaway user:
 
 ```bash
-curl -X POST <live app>/api/eval/token -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-inky-seven.vercel.app/api/eval/token -H 'Content-Type: application/json' \
   -d '{"diet": "veg", "allergens": ["peanuts"], "city": "Hyderabad", "budget": 500}'
 # {"token": "twg_..."}
 ```
@@ -96,10 +96,10 @@ Every call creates a new user with that profile. `diet` is `veg`, `nonveg`, `jai
 
 ```bash
 # Claude Code
-claude mcp add --transport http twiggy <live app>/mcp --header "Authorization: Bearer twg_..."
+claude mcp add --transport http twiggy https://twiggy-genie-inky-seven.vercel.app/mcp --header "Authorization: Bearer twg_..."
 
 # MCP Inspector, from the command line
-npx @modelcontextprotocol/inspector --cli <live app>/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-inky-seven.vercel.app/mcp --transport http \
   --header "Authorization: Bearer twg_..." --method tools/list
 ```
 
