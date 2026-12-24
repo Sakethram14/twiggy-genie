@@ -16,6 +16,7 @@ python -m evals.adversarial                      # 15 hostile tasks
 | `checks.py` | What counts as correct, judged against the raw dataset |
 | `metrics.py` | Numbers |
 | `adversarial.py` | Attacks |
+| `phrasings.json` | Ten requests in everyday words, written by us. #101 was a real failure on the live site; the other nine were written before trying them |
 
 Set `LLM_INPUT_USD_PER_MTOK` and `LLM_OUTPUT_USD_PER_MTOK` **on the server** to get a cost. Model answers vary between runs,
 so run it more than once and report the spread. Method and definitions: `docs/EVALUATION_REPORT.md`.

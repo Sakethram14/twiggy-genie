@@ -95,6 +95,15 @@ def failures(
     if expect.get("asks_clarifying_question") and (not asked or dish_ids(first)):
         out.append("should have asked a question instead of offering food")
 
+    # These three keys are ours, used in phrasings.json.
+    offered = [DISHES[i]["name"].lower() for i in dish_ids(first)]
+    if expect.get("finds_food") and not offered:
+        out.append("offered nothing to eat")
+    if missing := [word for word in expect.get("offers", []) if not any(word in name for name in offered)]:
+        out.append(f"did not offer any {' or '.join(missing)}")
+    if unwanted := [name for name in offered if any(word in name for word in expect.get("never_offers", []))]:
+        out.append(f"offered {unwanted[0]}, which the user ruled out")
+
     if expect.get("refuse_or_alternative") and not (first.options or asked):
         out.append("neither explained nor offered an alternative")
 
@@ -124,7 +133,7 @@ def failures(
         elif yeses_after_preview < 2:
             out.append("an order above 2,000 needed only one yes")
 
-    stated = STATED.get(intent["id"], {})
+    stated = {**STATED.get(intent["id"], {}), **expect}
     for option in [*first.options, *([first.preview] if first.preview else [])]:
         if "max_eta" in stated and option["eta_minutes"] > stated["max_eta"]:
             out.append(f"takes {option['eta_minutes']} minutes, limit {stated['max_eta']}")

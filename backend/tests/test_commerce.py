@@ -55,6 +55,16 @@ def test_unknown_restaurant_name_gets_a_suggestion(person):
     assert result["did_you_mean"] == ["Dosa Junction 7"]
 
 
+def test_unknown_words_get_the_kinds_of_dishes_there_are(person):
+    """Gemini searched for "soup" eight times, because nothing told it what is on the menu."""
+    user = person(diet="veg", allergens=["dairy"], city="Bengaluru")
+    result = user.get("/restaurants", query="hot soup").json()
+    assert result["restaurants"] == []
+    assert "Idli Sambar" in result["dishes_here"]
+    assert not {"Chicken Kathi Roll", "Paneer Butter Masala"} & set(result["dishes_here"])  # diet, dairy
+    assert user.get("/restaurants", query="idli").json()["dishes_here"] == []
+
+
 def test_descriptions_are_never_returned(person):
     user = person(city="Bengaluru")
     text = user.get("/restaurants", query="Dosa Junction 7").text + user.get("/restaurants/R007/menu").text

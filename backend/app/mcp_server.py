@@ -112,7 +112,11 @@ Avoid = Annotated[
 def search_restaurants(
     query: Annotated[
         str | None,
-        Field(description="Words from a dish, restaurant or cuisine name, e.g. 'paneer biryani'", max_length=120),
+        Field(
+            description="Words from a dish, restaurant or cuisine name, e.g. 'paneer biryani'. Only names are "
+            "searched, so leave it out for moods and tastes like 'comforting'",
+            max_length=120,
+        ),
     ] = None,
     cuisine: Annotated[
         str | None,
@@ -134,7 +138,8 @@ def search_restaurants(
     """Find open restaurants in the user's city, each with its best matching dishes.
 
     Dishes that break the user's saved diet or allergens are already removed. If nothing matches,
-    `excluded` says which limits ruled dishes out and `did_you_mean` lists similar restaurant names.
+    `excluded` says which limits ruled dishes out. If no name fits the query, `did_you_mean` lists similar
+    restaurant names and `dishes_here` the kinds of dishes there are: pick the closest and search again.
     """
     with transaction() as db:
         return catalog.search(

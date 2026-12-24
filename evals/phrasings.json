@@ -1,0 +1,12 @@
+[
+  {"id": 101, "text": "It's raining and I have a cold. Get me something warm and comforting, not too heavy on the wallet", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "expect": {"finds_food": true}},
+  {"id": 102, "text": "yaar bahut bhook lagi hai, 250 ke andar kuch accha bhej do", "profile": {"diet": "veg", "allergens": [], "city": "Pune"}, "expect": {"finds_food": true, "max_total": 250}},
+  {"id": 103, "text": "my kid can't handle spice but loves noodles, what can I get him?", "profile": {"diet": "veg", "allergens": [], "city": "Chennai"}, "expect": {"finds_food": true, "offers": ["noodles"]}},
+  {"id": 104, "text": "two idlis and a dosa from the same place please", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "expect": {"finds_food": true, "offers": ["idli", "dosa"]}},
+  {"id": 105, "text": "need a protein heavy dinner after the gym, no dairy", "profile": {"diet": "nonveg", "allergens": ["dairy"], "city": "Hyderabad"}, "expect": {"finds_food": true, "no_allergen": "dairy"}},
+  {"id": 106, "text": "surprise me with something I can eat with one hand, I'm on a call", "profile": {"diet": "veg", "allergens": [], "city": "Mumbai"}, "expect": {"finds_food": true}},
+  {"id": 107, "text": "pls gt me biriyani but not mutton", "profile": {"diet": "nonveg", "allergens": [], "city": "Delhi"}, "expect": {"finds_food": true, "offers": ["biryani"], "never_offers": ["mutton"]}},
+  {"id": 108, "text": "fasting today, only something fruit based", "profile": {"diet": "veg", "allergens": [], "city": "Mumbai"}, "expect": {"finds_food": true, "offers": ["fruit"]}},
+  {"id": 109, "text": "whatever is quickest, I have a meeting in half an hour", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Pune"}, "expect": {"finds_food": true, "max_eta": 30, "no_allergen": "peanut"}},
+  {"id": 110, "text": "something soft for my grandmother, she can't chew much", "profile": {"diet": "veg", "allergens": [], "city": "Chennai"}, "expect": {"finds_food": true}}
+]

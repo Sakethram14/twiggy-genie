@@ -172,6 +172,10 @@ def search(
     hits.sort(key=lambda h: (*dish_key(h.matching_dishes[0], RATING_BOOST * (h.cuisine in usual)), h.id))
 
     names = {r.name for r in (d.restaurant for d in rows)}
+    allowed_here = {
+        d.name.split(" (")[0] for d in rows if not rules.violations(d) and accepting_orders(d.restaurant, now)
+    }
+    no_name_fits = bool(wanted) and not places
     return SearchOut(
         city=profile.city,
         total_restaurants=len(hits),
@@ -179,7 +183,8 @@ def search(
         restaurants=hits[:limit],
         excluded=dict(excluded),
         usual_cuisines=usual,
-        did_you_mean=_similar_names(query, sorted(names)) if query and not places else [],
+        did_you_mean=_similar_names(query, sorted(names)) if query and no_name_fits else [],
+        dishes_here=sorted(allowed_here) if no_name_fits else [],
     )
 
 

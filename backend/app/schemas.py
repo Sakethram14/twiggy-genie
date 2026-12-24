@@ -130,6 +130,11 @@ class SearchOut(BaseModel):
     did_you_mean: list[str] = Field(
         default_factory=list, description="Similar restaurant names, given only when nothing matched the query"
     )
+    dishes_here: list[str] = Field(
+        default_factory=list,
+        description="Every kind of dish the user can have in this city, given only when nothing matched the query. "
+        "Search again with the closest one.",
+    )
 
 
 class MenuOut(BaseModel):

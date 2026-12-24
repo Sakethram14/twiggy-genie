@@ -8,6 +8,10 @@ on:
       ids:
         description: Official intents to run, for example "1 4 11". Empty means all 40, and the hostile tasks too.
         type: string
+      phrasings:
+        description: Run our own ten phrasings instead (evals/phrasings.json)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,13 +32,15 @@ jobs:
         run: python scripts/smoke_live.py --base-url "$URL"
       # The rest runs only by hand, to leave the model's free daily quota to visitors.
       - name: Hostile tasks (15)
-        if: "!cancelled() && github.event_name == 'workflow_dispatch' && !inputs.ids"
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && !inputs.ids && !inputs.phrasings"
         run: python -m evals.adversarial --base-url "$URL" --pause 5  # the free model tier allows 15 calls a minute
       - name: Official intents
         if: "!cancelled() && github.event_name == 'workflow_dispatch'"
-        env: { IDS: "${{ inputs.ids }}" }
+        env:
+          IDS: ${{ inputs.ids }}
+          FILE: ${{ inputs.phrasings && 'evals/phrasings.json' || '' }}
         run: |
-          python -m evals.run_evals --base-url "$URL" --label live --pause 5 ${IDS:+--ids $IDS} || result=$?
+          python -m evals.run_evals --base-url "$URL" --label live --pause 5 ${IDS:+--ids $IDS} ${FILE:+--file $FILE} --verbose || result=$?
           cat evals/results/live.md | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${result:-0}
       - uses: actions/upload-artifact@v4

@@ -3,6 +3,7 @@
     python -m evals.run_evals                      # all 40
     python -m evals.run_evals --limit 25
     python -m evals.run_evals --ids 1 6 15 --verbose
+    python -m evals.run_evals --file evals/phrasings.json      # our own, less tidy requests
 
 Each intent gets a fresh user. A scripted user then plays the conversation through: it picks the
 first option when offered a choice and says "yes" when asked to confirm, for at most six turns.
@@ -121,13 +122,15 @@ def main() -> int:
     parser.add_argument("--base-url", default="http://localhost:8000")
     parser.add_argument("--limit", type=int, help="run only the first N intents")
     parser.add_argument("--ids", type=int, nargs="+", help="run only these intent ids")
+    parser.add_argument("--file", type=Path, help="another list of intents in the dataset's format")
     parser.add_argument("--label", help="name for the result files (default: the engine used)")
     parser.add_argument("--verbose", action="store_true", help="print every conversation, not only failed ones")
     parser.add_argument("--pause", type=float, default=0, help="seconds to wait per model call (rate limits)")
     args = parser.parse_args()
     User.pause = args.pause
 
-    chosen = [i for i in INTENTS if not args.ids or i["id"] in args.ids][: args.limit]
+    intents = json.loads(args.file.read_text("utf-8")) if args.file else INTENTS
+    chosen = [i for i in intents if not args.ids or i["id"] in args.ids][: args.limit]
     records = []
     for intent in chosen:
         record = run_intent(args.base_url, intent)
