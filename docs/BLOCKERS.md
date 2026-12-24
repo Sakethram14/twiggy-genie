@@ -2,10 +2,8 @@
 
 | # | Needed | Why it cannot be done for you |
 | --- | --- | --- |
-| 1 | A new **public** GitHub repository, created after the brief was released | Your account; the creation time is part of the rules |
-| 2 | A Neon database and a model API key | Your accounts and secrets |
-| 3 | The Render deployment, then the three checks in DEPLOYMENT.md | Your account |
-| 4 | An eval run with the model, and its numbers in the README and the evaluation report | Needs the key |
-| 5 | The three TODOs in the README | Depend on the above |
-| 6 | Comparing REQUIREMENTS_MATRIX.md with the official brief | It was written from a summary of the brief, not the original |
-| 7 | Reading the code. Start with WALKTHROUGH.md | You have to explain it |
+| 1 | A model API key, then an eval run with it. Optional: without it the rules engine answers | Your account and secret |
+| 2 | Comparing REQUIREMENTS_MATRIX.md with the official brief | It was written from a summary of the brief, not the original |
+| 3 | Reading the code. Start with WALKTHROUGH.md | You have to explain it |
+
+Done on 24 December 2026: the public repository, the Vercel deployment and the Neon database.

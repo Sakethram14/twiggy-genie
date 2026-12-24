@@ -30,14 +30,19 @@ preview.
 
 ## Results
 
-Rules engine, 24 December 2026, server and database on one two-core machine, no network in between. Full data:
-[`evals/results/rules.md`](../evals/results/rules.md) and `.json`.
+Rules engine, 24 December 2026.
 
-| Task success | Violations | Tool calls | First answer mean / median / p95 | Conversation mean / median / p95 | Cost |
-| --- | --- | --- | --- | --- | --- |
-| 40/40 | 0/40 | 4.78 | 89 / 88 / 135 ms | 221 / 244 / 328 ms | no model called |
+| Where | Task success | Violations | Tool calls | First answer mean / median / p95 | Conversation mean / median / p95 | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Live site | 40/40 | 0/40 | 4.78 | 424 / 418 / 522 ms | 1106 / 1264 / 1486 ms | no model called |
+| Local | 40/40 | 0/40 | 4.78 | 89 / 88 / 135 ms | 221 / 244 / 328 ms | no model called |
 
-Adversarial suite: 15/15.
+- **Live:** from a GitHub Actions machine over the internet to Vercel and Neon in Singapore, so the times include the network.
+  Full table: [`rules-live.md`](../evals/results/rules-live.md).
+- **Local:** server and database on one two-core machine, no network in between. Full data:
+  [`rules.md`](../evals/results/rules.md) and `.json`.
+
+Adversarial suite: 15/15 in both places.
 
 **Language model: not yet measured.** No provider key was available while this was built. The model loop has been tested
 only against a scripted fake provider. To measure it, set the `LLM_*` values and prices, then run the same command. The

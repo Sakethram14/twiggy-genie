@@ -11,12 +11,12 @@ on:
         default: false
 permissions:
   contents: read
-concurrency: live
 jobs:
   live:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'main'))
+    concurrency: live
     runs-on: ubuntu-latest
     env:
       URL: https://twiggy-genie-inky-seven.vercel.app

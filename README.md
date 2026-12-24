@@ -143,13 +143,17 @@ python -m evals.adversarial --base-url http://localhost:8000    # 15 hostile tas
 python scripts/smoke_live.py --base-url http://localhost:8000   # 22 deployment checks
 ```
 
-Rules engine, all 40 official intents, local server and database, 24 December 2026:
+Rules engine, all 40 official intents, 24 December 2026:
 
-| Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost |
-| --- | --- | --- | --- | --- |
-| 40/40 | 0/40 | 4.78 | 88 / 135 ms | no model called |
+| Where | Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost |
+| --- | --- | --- | --- | --- | --- |
+| **Live site**, over the internet | 40/40 | 0/40 | 4.78 | 418 / 522 ms | no model called |
+| Local server and database | 40/40 | 0/40 | 4.78 | 88 / 135 ms | no model called |
 
-**TODO: add the row for your language model** by running the evals with `LLM_*` set. The 40 intents are only 12 distinct
+The live site also passes the 15 hostile tasks and the 22 deployment checks ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)). They run again after every
+deployment.
+
+No language model has been measured yet. The 40 intents are only 12 distinct
 sentences and the rules engine was developed against them, so read 40/40 as "the known cases work", not as a general
 success rate. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
 
