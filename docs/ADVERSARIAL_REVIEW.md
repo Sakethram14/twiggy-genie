@@ -23,6 +23,7 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 | 15 | Low | Reloading the page lost dish cards and the waiting preview; an expired session showed errors forever; link previews got a 405. | The chat saved text only, 401 was not handled mid-session, HEAD was not allowed. | `test_a_reload_restores_the_cards`, `test_app_addresses_survive_a_reload`, checked in a browser |
 | 16 | Medium | On the live Explore page the whole app could be scrolled off the screen. | Labels hidden for screen readers sat outside the scrolling area and stretched the document to 5,000 pixels. Found on the live site by a second scrollbar. | The scrolling areas now contain them. Checked in a browser on every page |
 | 17 | Low | The app said "Good morning" next to evening snacks. | The greeting used the browser's clock, the suggestions Indian time. | One clock for both, `lib/time.ts` |
+| 18 | **High** | After a deployment, anyone who had visited before kept seeing the old app. | The page's version tag came from its date and size. On Vercel both stayed the same. Found because an address opened earlier looked old and a new one did not. | The tag is a hash of the content. `test_a_new_version_is_noticed_even_with_the_same_date_and_size` |
 
 ## Attacks that failed
 

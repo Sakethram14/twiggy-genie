@@ -1,5 +1,7 @@
 """The built web app and the HTTP details around it."""
 
+import os
+
 import pytest
 
 from app.config import get_settings
@@ -25,6 +27,15 @@ def test_hashed_files_are_cached_and_missing_ones_are_404(client, built_app):
     assert "immutable" in client.get("/assets/index-abc123.js").headers["cache-control"]
     # An open tab from before a deployment must not get HTML where it expects a script.
     assert client.get("/assets/index-old.js").status_code == 404
+
+
+def test_a_new_version_is_noticed_even_with_the_same_date_and_size(client, built_app):
+    page = get_settings().frontend_dist / "index.html"
+    before = client.get("/").headers["etag"]
+    date = page.stat().st_mtime
+    page.write_text("<title>Twiggi</title>")
+    os.utime(page, (date, date))
+    assert client.get("/").headers["etag"] != before
 
 
 def test_nothing_outside_the_build_is_served(client, built_app):
