@@ -76,6 +76,27 @@ Every one of these was safe, but not helpful. None had shown up with the scripte
 Before the fixes: 14/15 hostile tasks ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51551545145)) and 12 of the first
 13 intents ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51553751620)). After them: 15/15 and 40/40.
 
+## Everyday phrasing
+
+The 40 intents are tidy. The first untidy request typed into the live site, "It's raining and I have a cold. Get me something
+warm and comforting", failed: Gemini searched for words that no dish has eight times in a row, then gave up.
+
+- **Cause:** search only knows names, and nothing told the model what is on the menu.
+- **Fix:** when no name matches, `search_restaurants` now returns `dishes_here`, the kinds of dishes this user can have. Every
+  MCP client gets this, not only Genie.
+
+That request and nine others, written before trying them, are now in [`phrasings.json`](../evals/phrasings.json):
+`python -m evals.run_evals --file evals/phrasings.json`.
+
+| Engine | Result |
+| --- | --- |
+| Rules engine, local | 6/10. It misses #101 and #110 (moods), #104 (two dishes) and #107 (offers the mutton the user ruled out) |
+| Gemini 3.5 Flash-Lite, live | Only five were tried, to save the daily quota: #101, #104, #107, #108, #110. Three passed ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51563610019)) |
+
+The two that failed, #107 and #108, were mistakes in our test: no restaurant in Delhi sells biryani and none in Mumbai has a
+fruit dish, so Genie's "not available, how about ..." was right. Both now use a city that has the dish, and have not been run
+with Gemini since. The 40/40 above was measured just before `dishes_here` was added.
+
 ## Failure analysis: intent 15
 
 | | |

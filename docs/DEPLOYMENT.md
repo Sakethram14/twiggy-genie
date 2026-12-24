@@ -39,7 +39,8 @@ python -m evals.run_evals --base-url $URL          # 40 intents; writes evals/re
 ```
 
 GitHub Actions runs the first after every production deployment (`.github/workflows/live.yml`). Start it by hand from the
-Actions tab to run all three; that uses about 220 of the day's free model calls. Add `--pause 5` to the last two when a model
+Actions tab to run all three; that uses about 220 of the day's free model calls. Tick
+"phrasings" to run our ten everyday requests instead. Add `--pause 5` to the last two when a model
 with a per-minute limit is configured.
 
 `smoke_live.py` prints which engine answered. If it says `rules` although a key is set, look for `llm_failed` in the Vercel

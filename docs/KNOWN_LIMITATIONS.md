@@ -20,7 +20,8 @@
 - The model may answer the same request differently next time. The limits, the preview and the yes do not depend on it.
 
 **Rules engine**
-- One dish per request: "two idlis and a dosa" needs the model.
+- One dish per request: "two idlis and a dosa" needs the model. So do moods ("something comforting") and exclusions that are
+  not allergens ("biryani but not mutton").
 - Hinglish covers common patterns only. No other languages.
 - Limits are read by patterns, so an unusual phrasing can be missed. What was understood is always shown above the message
   box.

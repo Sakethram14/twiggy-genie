@@ -106,7 +106,7 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-inky-seven.vercel
 
 | Tool | What it does |
 | --- | --- |
-| `search_restaurants` | Open restaurants in the user's city with their best matching, allowed dishes |
+| `search_restaurants` | Open restaurants in the user's city with their best matching, allowed dishes. If no name matches, the kinds of dishes there are |
 | `get_menu` | One restaurant's full menu; dishes the user cannot have are marked with the reason |
 | `add_to_cart` | Add, set a quantity, remove (`set` to 0) or start over (`replace_cart`) |
 | `view_cart` | The cart, its total and warnings |
@@ -156,7 +156,8 @@ deployment.
 
 The first Gemini runs were not perfect: three problems showed up and were fixed, and the full run above came after that.
 The 40 intents are only 12 distinct sentences, both engines were tuned with them in view, and this is one full run of a
-model whose answers vary. So read 40/40 as "the known cases work", not as a general success rate. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+model whose answers vary. So read 40/40 as "the known cases work", not as a general success rate. Requests in everyday words are harder: the rules
+engine manages 6 of our own 10, and the first one we typed for Gemini exposed a real gap in search, since fixed. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
 
 ## Example conversation
 
