@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -27,6 +27,7 @@ router = APIRouter(prefix="/api", tags=["genie"])
 
 TURN_TIMEOUT_S = 90
 MAX_SAVED_MESSAGES = 200
+SAVED_CARDS = {"options", "preview", "order", "done"}  # events the web app needs to redraw a message after a reload
 _running: set[asyncio.Task[None]] = set()  # asyncio only keeps weak references to tasks
 
 
@@ -38,6 +39,8 @@ class ChatIn(BaseModel):
 class ConversationOut(BaseModel):
     conversation_id: uuid.UUID | None
     messages: list[dict[str, Any]]
+    limits: dict[str, Any] = Field(default_factory=dict)
+    awaiting_yes: bool = False
 
 
 def _begin(
@@ -80,7 +83,15 @@ def latest_conversation(user_id: UserId) -> ConversationOut:
             .order_by(Conversation.updated_at.desc())
             .limit(1)
         )
-        return ConversationOut(conversation_id=found.id if found else None, messages=found.messages if found else [])
+        if found is None:
+            return ConversationOut(conversation_id=None, messages=[])
+        state = AgentState.model_validate(found.state)
+        return ConversationOut(
+            conversation_id=found.id,
+            messages=found.messages,
+            limits=state.limits(),
+            awaiting_yes=state.pending is not None,
+        )
 
 
 @router.post("/chat")
@@ -88,7 +99,14 @@ async def chat(user_id: UserId, token: Token, body: ChatIn) -> StreamingResponse
     conversation_id, state, history, profile = await run_in_threadpool(_begin, user_id, body.conversation_id)
     events: asyncio.Queue[tuple[str, dict[str, Any]] | None] = asyncio.Queue()
 
+    cards: dict[str, Any] = {}
+    steps: list[dict[str, Any]] = []
+
     async def emit(name: str, data: dict[str, Any]) -> None:
+        if name in SAVED_CARDS:
+            cards[name] = data
+        elif name == "tool_end":
+            steps.append({k: data[k] for k in ("id", "tool", "ok", "ms")})
         await events.put((name, data))
 
     async def work() -> None:
@@ -102,7 +120,8 @@ async def chat(user_id: UserId, token: Token, body: ChatIn) -> StreamingResponse
             reply = "Something went wrong on my side and I stopped. Please check your cart and try again."
             await emit("error", {"message": reply})
         finally:
-            messages = [*history, {"role": "user", "text": body.message}, {"role": "assistant", "text": reply}]
+            answer = {"role": "assistant", "text": reply, "cards": cards, "steps": steps}
+            messages = [*history, {"role": "user", "text": body.message}, answer]
             try:
                 await run_in_threadpool(_finish, conversation_id, state, messages)
             finally:

@@ -20,6 +20,7 @@ from app.agent.tools import Emit, Toolbox, ToolResult, mcp_session
 from app.agent.understand import Understanding, understand
 from app.config import get_settings
 from app.guardrails import ALLERGENS
+from app.meals import india_now, meal_at
 from app.observability import event
 from app.schemas import ProfileOut
 
@@ -35,6 +36,8 @@ How to work:
   or a limit: search, then call add_to_cart for the best match and preview_order together in one step. They can still
   say no.
 - If they are only looking ("what", "show me", or just a kind of food), search and offer up to three options.
+- "My usual": call search_restaurants without a query. `usual_dishes` lists what they keep ordering.
+- `now` in the context is the time in India. Use it when they ask what to eat now, and choose dishes that suit the meal.
 - To change a quantity use add_to_cart with mode "set". To swap a dish, add the new one, then set the old one to 0.
 - After any cart change made on the user's request, call preview_order so they see the new total.
 - You cannot place orders. After a preview, ask only whether to place the order, and nothing else in that message: the
@@ -218,7 +221,9 @@ class Turn:
         return text.replace(self.profile.address, "the saved address") if self.profile.address else text
 
     def _context(self) -> dict[str, Any]:
+        now = india_now()
         return {
+            "now": f"{now:%A %H:%M}, {meal_at(now)}",
             "profile": self.profile.model_dump(include={"city", "diet", "allergens", "budget"}),
             "limits_stated_in_chat": self.state.limits(),
             "last_shown": [o.model_dump(exclude={"restaurant_id"}) for o in self.state.shown],

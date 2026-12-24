@@ -67,3 +67,13 @@ and it can be switched off. It adds 0.3 stars to familiar cuisines when ranking 
 **20. Vercel, with every bit of shared state in PostgreSQL.** The free plan has no 15-minute sleep and runs FastAPI directly.
 In return, instances come and go, so nothing may live in memory: the login throttle and the "still answering" lock moved
 from Python variables to tables. Cost: two small writes. Gain: correct with any number of instances.
+
+**21. Speech runs in the browser.** The Web Speech API needs no key, no upload endpoint and no extra cost, and a spoken yes
+passes the same check as a typed one. Cost: it works in Chrome, Edge and Safari only, and Chrome sends the audio to Google to
+transcribe it. The app says that voice is handled by the browser.
+
+**22. Dishes are drawn, not photographed.** The dataset has no pictures. Stock photos would show food the restaurant does not
+sell, and hotlinks break. Each drawing is worked out from the dish's name, so it weighs nothing and always loads.
+
+**23. No group orders.** A shared cart needs an answer to "whose allergies apply?". The safe answers are either very strict or
+need a cart per person, and a rushed version would weaken the one guarantee that matters here.

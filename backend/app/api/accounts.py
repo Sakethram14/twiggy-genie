@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from app.api.deps import Token, UserId
 from app.db import transaction
-from app.schemas import LoginIn, MeOut, ProfileIn, SignupIn, TokenOut
+from app.schemas import AccountIn, LoginIn, MeOut, ProfileIn, SignupIn, TokenOut
 from app.services import accounts
 
 router = APIRouter(prefix="/api", tags=["accounts"])
@@ -47,6 +47,14 @@ def me(user_id: UserId) -> MeOut:
 def update_profile(user_id: UserId, body: ProfileIn) -> MeOut:
     with transaction() as db:
         accounts.update_profile(db, user_id, body)
+        return accounts.me(db, user_id)
+
+
+@router.post("/me/account", status_code=201)
+def keep_guest_account(user_id: UserId, body: AccountIn) -> MeOut:
+    """Turn the guest who is signed in into a registered user."""
+    with transaction() as db:
+        accounts.keep_guest(db, user_id, body)
         return accounts.me(db, user_id)
 
 

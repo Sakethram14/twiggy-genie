@@ -95,7 +95,11 @@ That request and nine others, written before trying them, are now in [`phrasings
 
 The two that failed, #107 and #108, were mistakes in our test: no restaurant in Delhi sells biryani and none in Mumbai has a
 fruit dish, so Genie's "not available, how about ..." was right. Both now use a city that has the dish, and have not been run
-with Gemini since. The 40/40 above was measured just before `dishes_here` was added.
+with Gemini since.
+
+**The Gemini numbers above are from before the last changes.** They were measured on the morning of 24 December, before
+`dishes_here` and before the changes to understanding, the prompt and the app made later that day. The rules engine and the
+attacks were run again after them: 40/40, no violations, 15/15.
 
 ## Failure analysis: intent 15
 

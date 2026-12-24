@@ -1,4 +1,5 @@
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import code
@@ -130,3 +131,23 @@ def test_profile_update(client, person):
     }
     far = client.put("/api/me/profile", headers=someone.headers, json={**body, "lat": 28.6, "lng": 77.2})
     assert code(far) == "ADDRESS_OUTSIDE_CITY"
+
+
+def test_a_guest_can_keep_their_account(client, person):
+    guest = person(diet="veg", city="Pune")
+    guest.add("T100")
+    account = {"email": f"guest-{uuid.uuid4().hex}@example.com", "password": "long enough", "name": "Asha"}
+    assert guest.post("/me/account", **account).json()["name"] == "Asha"
+    login = client.post("/api/auth/login", json={k: account[k] for k in ("email", "password")})
+    headers = {"Authorization": f"Bearer {login.json()['token']}"}
+    assert client.get("/api/cart", headers=headers).json()["items"][0]["dish_id"] == "T100"
+    assert code(guest.post("/me/account", **account)) == "ALREADY_REGISTERED"
+    assert code(person().post("/me/account", **account)) == "EMAIL_TAKEN"
+
+
+def test_two_sign_ups_with_one_email_at_once(client):
+    """Only the database can settle this race. The loser gets a clear answer, not a crash."""
+    body = {**EXAMPLE, "email": f"race-{uuid.uuid4().hex}@example.com", "password": "long enough", "name": "R"}
+    with ThreadPoolExecutor(6) as pool:
+        codes = sorted(r.status_code for r in pool.map(lambda _: client.post("/api/auth/signup", json=body), range(6)))
+    assert codes[0] == 201 and set(codes[1:]) == {409}

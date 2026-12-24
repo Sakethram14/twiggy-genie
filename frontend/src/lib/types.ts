@@ -20,9 +20,65 @@ export interface Me {
   usual_cuisines: string[];
 }
 
+export type VegType = "veg" | "egg" | "nonveg";
+
+export interface Dish {
+  id: string;
+  name: string;
+  veg_type: VegType;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  rating: number;
+  eta_minutes: number;
+  allowed: boolean;
+  blocked_reasons: string[];
+}
+
+/** A dish on its own, so it says where it comes from. */
+export interface DishAt extends Dish {
+  restaurant_id: string;
+  restaurant: string;
+}
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  rating: number;
+  is_open: boolean;
+  open_hours: string;
+  distance_km: number;
+}
+
+export interface SearchResult {
+  total_restaurants: number;
+  total_dishes: number;
+  restaurants: (Restaurant & { matching_dishes: Dish[] })[];
+  excluded: Record<string, number>;
+  did_you_mean: string[];
+  dishes_here: string[];
+}
+
+export interface Menu {
+  restaurant: Restaurant;
+  dishes: Dish[];
+}
+
+export interface Home {
+  city: string;
+  meal: string;
+  for_now: DishAt[];
+  usual_dishes: DishAt[];
+  cuisines: { name: string; restaurants: number }[];
+  closed: Restaurant[];
+}
+
 export interface Line {
   dish_id: string;
   name: string;
+  veg_type: VegType | null;
   quantity: number;
   unit_price: number;
   line_total: number;
@@ -37,17 +93,12 @@ export interface Cart {
   warnings: string[];
 }
 
-export interface Preview extends Cart {
-  delivery_address: string;
-  needs_second_confirmation: boolean;
-  second_confirmation_reasons: string[];
-}
-
 export type OrderStatus = "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
 
 export interface Order {
   order_id: string;
   status: OrderStatus;
+  restaurant_id: string;
   restaurant_name: string;
   items: Line[];
   total: number;
@@ -61,12 +112,13 @@ export interface Order {
 export interface Option {
   dish_id: string;
   name: string;
+  restaurant_id: string;
   restaurant: string;
   price: number;
   rating: number;
   spice_level: number;
   eta_minutes: number;
-  veg_type: "veg" | "egg" | "nonveg";
+  veg_type: VegType;
   allergens: string[];
 }
 
@@ -80,9 +132,10 @@ export interface Limits {
 export interface ToolEvent {
   id: string;
   tool: string;
-  args: Record<string, unknown>;
+  /** Input and output are kept only until the page is reloaded. */
+  args?: Record<string, unknown>;
   /** Missing while the call is still running. */
-  end?: { ok: boolean; ms: number; result: Record<string, unknown> };
+  end?: { ok: boolean; ms: number; result?: Record<string, unknown> };
 }
 
 export interface TurnSummary {
@@ -99,7 +152,6 @@ export interface Message {
   text: string;
   tools: ToolEvent[];
   options?: Option[];
-  preview?: Preview;
   /** Set on the message that placed the order, so tracking also shows in the chat. */
   orderId?: string;
   summary?: TurnSummary;

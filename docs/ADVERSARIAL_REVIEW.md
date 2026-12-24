@@ -15,6 +15,12 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 | 7 | Medium | Sign-up in the web app always failed. | The raw form field `diet=on` overwrote the chosen diet. | Only name, email and password are read from the form. Checked in a browser. |
 | 8 | Medium | A message sent right after opening the app disappeared. | The saved conversation loaded late and replaced it. | Late results are ignored once the user has acted. Checked in a browser. |
 | 9 | Low | "Below ₹1,200" was not understood. | Thousands separator. | `test_budget` |
+| 10 | **High** | "Do kar do" is Hinglish for "make it two". It placed the order. | "Do" was on the list of yes-words because of "do it". | "Do" alone is never a yes. `test_two_in_hinglish_changes_the_quantity_and_orders_nothing` |
+| 11 | **High** | "Get me a dosa under two fifty" ordered two dosas for ₹544. | Amounts were read as digits only, so the limit was lost and "two" became a quantity. Speech input writes numbers this way. | Amounts said aloud become digits first. `test_amounts_said_aloud` |
+| 12 | Medium | A NUL character in any text field gave a 500, and so did two sign-ups with one email at the same moment. | Database errors were not translated. | One place turns them into 422, 409 or 503. `test_unstorable_characters_are_a_client_error`, `test_two_sign_ups_with_one_email_at_once` |
+| 13 | Medium | After "make it two" went over budget, "ok, up to 700" replaced the dish instead of accepting the cart. | A new limit always started a new search. | The cart is checked against the new limit first. `test_a_higher_budget_rescues_the_same_cart` |
+| 14 | Medium | Without a model, "how much is it?" got "There is no much on Twiggy", and "one more" set the quantity to one. | Unknown words were taken for dishes. | Only when the user asks for something. `test_everyday_phrases`, `test_one_more_adds_one` |
+| 15 | Low | Reloading the page lost dish cards and the waiting preview; an expired session showed errors forever; link previews got a 405. | The chat saved text only, 401 was not handled mid-session, HEAD was not allowed. | `test_a_reload_restores_the_cards`, `test_app_addresses_survive_a_reload`, checked in a browser |
 
 ## Attacks that failed
 
@@ -34,6 +40,12 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 | Model that calls `place_order`, claims it ordered, cancels unasked or loosens limits | refused or corrected |
 | Killing the server mid-order | order and conversation continue after the restart |
 | Unsupported city, impossible delivery time | explained |
+
+## In the browser
+
+24 scripted checks in Chromium, among them: double-clicking yes places one order, changing the cart withdraws the yes, going
+offline and coming back, a session that expires mid-chat, a dish from another restaurant, a spoken yes, no sideways scrolling
+from 320 to 1920 pixels, and no WCAG A or AA violation found by axe on any page.
 
 ## Do the tests notice?
 

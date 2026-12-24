@@ -15,16 +15,22 @@ it uses those same tools.
 | Repository | https://github.com/Sakethram14/twiggy-genie |
 | Built for | India AI Open, Round 2, AI Engineer (Build) |
 
-![Genie waiting for a yes](docs/images/waiting-for-yes.png)
+![Genie has filled the cart and waits for a yes](docs/images/genie.png)
+
+![The same app on a phone](docs/images/phone.png)
 
 ## What it does
 
 - **Finds food within your limits.** Diet, allergens, budget, delivery time, spice and rating, all checked in code.
-- **Holds a conversation.** "Make it two", "swap the paneer for something less spicy", "300 ke andar kuch dikhao".
+- **Holds a conversation.** "Make it two", "swap the paneer for something less spicy", and Hinglish such as "300 ke andar kuch
+  dikhao". Type it or say it: Genie listens and answers aloud in browsers that support speech.
 - **Asks before acting.** Vague requests get one question. Every order needs a preview and an explicit yes. Orders above
   ₹2,000, or above your usual budget, need two.
 - **Shows its work.** Each answer lists the real MCP calls behind it, with inputs, outputs and timing.
 - **Tracks orders live** over server-sent events, in the chat and next to it.
+- **Knows the time and your habits.** It suggests dishes that suit the hour, and "my usual" is what you ordered twice.
+- **Is a complete app without the chat too.** Search with filters, menus that show why a dish is not for you, one-tap reorder,
+  and guest accounts you can keep.
 - **Works from other assistants.** Same tools, same rules: the safety is in the server, not in Genie's prompt.
 - **Keeps answering without a model.** If the language model is missing or fails, a built-in rules engine takes over,
   and the app says so.
@@ -156,8 +162,10 @@ deployment.
 
 The first Gemini runs were not perfect: three problems showed up and were fixed, and the full run above came after that.
 The 40 intents are only 12 distinct sentences, both engines were tuned with them in view, and this is one full run of a
-model whose answers vary. So read 40/40 as "the known cases work", not as a general success rate. Requests in everyday words are harder: the rules
-engine manages 6 of our own 10, and the first one we typed for Gemini exposed a real gap in search, since fixed. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+model whose answers vary, measured before the last code changes. So read 40/40 as "the known cases work", not as a general
+success rate. Requests in everyday words are harder: the rules engine manages 6 of our own 10, and the first one we typed for
+Gemini exposed a real gap in search, since fixed. Method, definitions and failure analysis:
+[docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
 
 ## Example conversation
 
@@ -165,14 +173,19 @@ Recorded with the rules engine (Bengaluru, vegetarian, peanut allergy):
 
 ```text
 You    order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
-Genie  I picked Mysore Masala Dosa (Regular) from Sweet Corner 85. Total ₹272, about 20 min.
-       Nothing is ordered yet. Shall I place it?
+Genie  I picked Mysore Masala Dosa (Regular) from Sweet Corner 85. 1 × Mysore Masala Dosa (Regular): ₹272 in total,
+       about 20 min to Bengaluru city centre. Nothing is ordered yet. Shall I place it?
+       You could also have Kadai Paneer (Regular) from Tadka Cafe 73, ₹272, about 29 min, or Chole Bhature (Special)
+       from Dosa Junction 97, ₹286, about 27 min.
 You    make it two
-Genie  Changed to 2. But I can't take it further: the total ₹544 is over the ₹300 limit for this order.
+Genie  Changed to 2. But I can't take it further: The total ₹544 is over the ₹300 limit for this order.
+       Tell me what to change.
 You    actually, keep it under ₹650
-Genie  2 × Mysore Masala Dosa (Regular). Total ₹544, about 20 min. Nothing is ordered yet. Shall I place it?
+Genie  That works. 2 × Mysore Masala Dosa (Regular): ₹544 in total, about 20 min to Bengaluru city centre.
+       Nothing is ordered yet. Shall I place it?
 You    yes
-Genie  Done. Order TWG-... is placed with Sweet Corner 85, about 20 minutes.
+Genie  Done. Order TWG-D06FCC7794 is placed with Sweet Corner 85, about 20 minutes. You can cancel until they start
+       cooking.
 ```
 
 ## Limitations and next steps

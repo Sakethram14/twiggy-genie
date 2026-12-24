@@ -1,54 +1,77 @@
+import { Bike, Check, ChefHat, ClipboardCheck, House, ReceiptText, X } from "lucide-react";
 import { useState } from "react";
-import { errorText, rupees } from "../api";
-import type { Order, OrderStatus } from "../types";
+import { errorText, rupees } from "../lib/api";
+import { useTwiggy } from "../lib/app";
+import type { Order, OrderStatus } from "../lib/types";
 
-const STAGES: { status: OrderStatus; name: string }[] = [
-  { status: "PLACED", name: "Placed" },
-  { status: "ACCEPTED", name: "Accepted" },
-  { status: "PREPARING", name: "Being cooked" },
-  { status: "OUT_FOR_DELIVERY", name: "On the way" },
-  { status: "DELIVERED", name: "Delivered" },
+const STAGES: { status: OrderStatus; name: string; now: string; Icon: typeof Check }[] = [
+  { status: "PLACED", name: "Placed", now: "Waiting for the restaurant", Icon: ReceiptText },
+  { status: "ACCEPTED", name: "Accepted", now: "The restaurant has your order", Icon: ClipboardCheck },
+  { status: "PREPARING", name: "Cooking", now: "Your food is being cooked", Icon: ChefHat },
+  { status: "OUT_FOR_DELIVERY", name: "On the way", now: "Your food is on the way", Icon: Bike },
+  { status: "DELIVERED", name: "Delivered", now: "Delivered. Enjoy your meal", Icon: House },
 ];
 export const statusName = (status: OrderStatus) =>
   status === "CANCELLED" ? "Cancelled" : (STAGES.find((s) => s.status === status)?.name ?? status);
 
-const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const clock = (at: string) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
-export function OrderTracker({ order, onCancel }: { order: Order; onCancel: (id: string) => Promise<void> }) {
+/** One order on its way, live. */
+export function OrderTracker({ order }: { order: Order }) {
+  const { orders } = useTwiggy();
   const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const reached = new Map(order.timeline.map((e) => [e.status, e.at]));
   const cancelled = order.status === "CANCELLED";
-  const stages = cancelled
-    ? [...STAGES.filter((s) => reached.has(s.status)), { status: "CANCELLED" as const, name: "Cancelled" }]
-    : STAGES;
+  const position = STAGES.findIndex((s) => s.status === order.status);
+
+  const cancel = () => {
+    setCancelling(true);
+    setError(null);
+    orders
+      .cancel(order.order_id)
+      .catch((problem: unknown) => setError(errorText(problem)))
+      .finally(() => setCancelling(false));
+  };
+
   return (
-    <section aria-label={`Order ${order.order_id}`} className="border-line bg-paper rounded-xl border p-4">
-      <h2 className="leading-snug font-semibold">{order.restaurant_name}</h2>
-      <p className="text-muted">
-        {order.order_id}, {rupees(order.total)}
-      </p>
-      <ol className="mt-3" aria-live="polite">
-        {stages.map(({ status, name }, index) => {
-          const at = reached.get(status);
-          const current = status === order.status;
-          const dot = !at ? "border-line" : status === "CANCELLED" ? "border-chilli bg-chilli" : "border-leaf bg-leaf";
-          return (
-            <li key={status} aria-current={current ? "step" : undefined} className="relative flex gap-3 pb-3 last:pb-0">
-              {index < stages.length - 1 && (
-                <span className={`absolute top-4 bottom-0 left-[0.4rem] w-0.5 ${at && !current ? "bg-leaf" : "bg-line"}`} />
-              )}
-              <span className={`mt-1.5 size-3.5 shrink-0 rounded-full border-2 ${dot}`} />
-              <span className={at ? (current ? "font-semibold" : "") : "text-muted"}>{name}</span>
-              {at && <time className="figures text-muted ml-auto whitespace-nowrap">{clock(at)}</time>}
-            </li>
-          );
-        })}
-      </ol>
+    <section aria-label={`Order ${order.order_id}`} className="card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg leading-snug font-bold" aria-live="polite">
+            {cancelled ? "Order cancelled" : STAGES[position]?.now}
+          </h2>
+          <p className="text-muted leading-snug">
+            {order.restaurant_name}, {rupees(order.total)}
+          </p>
+        </div>
+        {cancelled && <X className="text-chilli mt-1" aria-hidden="true" />}
+      </div>
+      {!cancelled && (
+        <ol className="mt-4 grid grid-cols-5">
+          {STAGES.map(({ status, name, Icon }, index) => {
+            const at = reached.get(status);
+            return (
+              <li key={status} aria-current={index === position ? "step" : undefined} className="relative isolate grid content-start justify-items-center gap-1 text-center">
+                {index > 0 && (
+                  <span className={`absolute top-4 right-[calc(50%+1rem)] h-0.5 w-[calc(100%-2rem)] ${at ? "bg-leaf" : "bg-line"}`} aria-hidden="true" />
+                )}
+                <span
+                  className={`relative z-10 grid size-8 place-content-center rounded-full ${
+                    at ? "bg-leaf text-white" : "bg-line text-muted"
+                  } ${index === position && status !== "DELIVERED" ? "ring-leaf-soft ring-4" : ""}`}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <span className={`text-xs leading-tight ${at ? "font-semibold" : "text-muted"}`}>{name}</span>
+                {at && <time className="figures text-muted text-xs leading-none">{clock(at)}</time>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {order.can_cancel && (
-        <button
-          className="link mt-3"
-          onClick={() => void onCancel(order.order_id).catch((problem: unknown) => setError(errorText(problem)))}
-        >
+        <button className="link mt-3" disabled={cancelling} onClick={cancel}>
           Cancel order
         </button>
       )}

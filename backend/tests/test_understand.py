@@ -24,6 +24,9 @@ from app.services.catalog import words
         "haan ji",
         "order it",
         "yes please do it",
+        "yes please do",
+        "kar do",
+        "haan kardo",
     ],
 )
 def test_clear_yes(text):
@@ -46,6 +49,9 @@ def test_clear_yes(text):
         "my order",
         "Is it ok?  Who approved this",
         "place the order at 221B Baker Street",
+        "do kar do",  # Hinglish for "make it two": this once placed an order
+        "do",
+        "do order kar do",
         "sounds good",
     ],
 )
@@ -163,3 +169,49 @@ def test_vocabulary_covers_every_dish_in_the_dataset():
     sizes = {"combo", "large", "regular", "special"}
     in_data = {w for d in dishes for w in words(d["name"]) if re.fullmatch("[a-z]+", w)} - sizes
     assert in_data == set(DISHES)
+
+
+@pytest.mark.parametrize(
+    ("text", "total", "quantity"),
+    [
+        ("under two fifty", 250, None),
+        ("something under three hundred", 300, None),
+        ("two hundred and fifty max", 250, None),
+        ("dhai sau ke andar", 250, None),
+        ("teen sau tak", 300, None),
+        ("under one thousand two hundred", 1200, None),
+        ("two masala dosas under six hundred", 600, 2),
+        ("do masala dosa 500 ke andar", 500, 2),
+        ("make it two", None, 2),
+        ("do kar do", None, 2),
+        ("do you have dosa", None, None),
+    ],
+)
+def test_amounts_said_aloud(text, total, quantity):
+    """Voice input spells numbers out. "Under two fifty" was once read as a quantity of two and no limit."""
+    said = understand(text)
+    assert (said.max_total, said.quantity) == (total, quantity)
+
+
+def test_minutes_said_aloud():
+    assert understand("anything in twenty five minutes").max_eta_minutes == 25
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("clear my cart", "clear"),
+        ("how much is it?", "cart"),
+        ("mera order kahan hai", "track"),
+        ("my usual please", "usual"),
+        ("what should I eat now?", "suggest"),
+        ("something for breakfast", "suggest"),
+        ("surprise me", "suggest"),
+        ("thanks!", "thanks"),
+        ("no, the first one", "pick"),
+        ("my dog ate my homework yesterday", "unclear"),
+        ("do you have pizza?", "search"),
+    ],
+)
+def test_everyday_phrases(text, intent):
+    assert understand(text).intent == intent

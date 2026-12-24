@@ -16,7 +16,7 @@ from app.errors import DomainError
 from app.guardrails import normalize_allergens, normalize_diet
 from app.models import AccessToken, Cart, LoginAttempt, Profile, User, utcnow
 from app.money import to_paise, to_rupees
-from app.schemas import MeOut, ProfileIn, ProfileOut, SignupIn
+from app.schemas import AccountIn, MeOut, ProfileIn, ProfileOut, SignupIn
 from app.services.taste import usual_cuisines
 
 MAX_LOGINS = 10
@@ -50,11 +50,24 @@ def _create_user(db: Session, user: User, data: ProfileIn) -> User:
     return user
 
 
-def signup(db: Session, data: SignupIn) -> User:
-    if db.scalar(select(User.id).where(User.email == data.email)):
+def _require_free_email(db: Session, email: str) -> None:
+    if db.scalar(select(User.id).where(User.email == email)):
         raise DomainError("EMAIL_TAKEN", "An account with this email already exists. Log in instead.")
+
+
+def signup(db: Session, data: SignupIn) -> User:
+    _require_free_email(db, data.email)
     user = User(email=data.email, name=data.name, password_hash=_hasher.hash(data.password))
     return _create_user(db, user, data)
+
+
+def keep_guest(db: Session, user_id: uuid.UUID, data: AccountIn) -> None:
+    """Give a guest a login. The cart, orders and preferences stay, because the user stays the same."""
+    user = db.scalars(select(User).where(User.id == user_id).with_for_update()).one()
+    if user.email is not None:
+        raise DomainError("ALREADY_REGISTERED", "This account already has an email.")
+    _require_free_email(db, data.email)
+    user.email, user.name, user.password_hash = data.email, data.name, _hasher.hash(data.password)
 
 
 def create_eval_user(db: Session, data: ProfileIn) -> User:

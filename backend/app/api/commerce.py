@@ -9,8 +9,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import UserId
 from app.db import transaction
-from app.schemas import Budget, CartOut, Limits, MenuOut, OrderOut, PlaceOut, PreviewOut, SearchOut
-from app.services import accounts, cart, catalog, checkout, orders
+from app.schemas import Budget, CartOut, HomeOut, Limits, MenuOut, OrderOut, PlaceOut, PreviewOut, SearchOut
+from app.services import accounts, cart, catalog, checkout, home, orders
 
 router = APIRouter(prefix="/api", tags=["commerce"])
 
@@ -39,6 +39,12 @@ class PlaceIn(BaseModel):
     confirmation_id: str = Field(min_length=1, max_length=100)
 
 
+@router.get("/home")
+def get_home(user_id: UserId) -> HomeOut:
+    with transaction() as db:
+        return home.home(db, accounts.get_profile(db, user_id))
+
+
 @router.get("/restaurants")
 def search_restaurants(user_id: UserId, params: Annotated[SearchParams, Query()]) -> SearchOut:
     with transaction() as db:
@@ -61,6 +67,12 @@ def view_cart(user_id: UserId) -> CartOut:
 def change_cart(user_id: UserId, body: CartChange) -> CartOut:
     with transaction() as db:
         return cart.change(db, accounts.get_profile(db, user_id), body.dish_id, body.quantity, body.mode)
+
+
+@router.delete("/cart")
+def empty_cart(user_id: UserId) -> CartOut:
+    with transaction() as db:
+        return cart.empty(db, accounts.get_profile(db, user_id))
 
 
 @router.post("/orders/preview")

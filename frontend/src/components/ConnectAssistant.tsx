@@ -1,18 +1,23 @@
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { api, errorText } from "../api";
+import { api, errorText } from "../lib/api";
+import { useTwiggy } from "../lib/app";
 
 /** Issues a separate token, so another assistant can use this account over MCP. */
-export function ConnectAssistant({ token }: { token: string }) {
+export function ConnectAssistant() {
+  const { token } = useTwiggy();
   const [mcpToken, setMcpToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const url = `${location.origin}/mcp`;
   const create = async () => {
+    setError(null);
     try {
       setMcpToken((await api<{ token: string }>(token, "POST", "/auth/mcp-token")).token);
     } catch (problem) {
       setError(errorText(problem));
     }
   };
+  const header = `Authorization: Bearer ${mcpToken}`;
   const config = JSON.stringify(
     { mcpServers: { twiggy: { type: "http", url, headers: { Authorization: `Bearer ${mcpToken}` } } } },
     null,
@@ -27,8 +32,9 @@ export function ConnectAssistant({ token }: { token: string }) {
       <Copyable name="Server address" text={url} />
       {mcpToken ? (
         <>
-          <Copyable name="Your token. It is shown only once" text={mcpToken} />
-          <Copyable name="Or paste this configuration" text={config} />
+          <Copyable name="Your token, shown only once" text={mcpToken} />
+          <Copyable name="Claude Code" text={`claude mcp add --transport http twiggy ${url} --header "${header}"`} />
+          <Copyable name="Cursor and other apps" text={config} />
         </>
       ) : (
         <button className="btn justify-self-start" onClick={() => void create()}>
@@ -44,17 +50,23 @@ export function ConnectAssistant({ token }: { token: string }) {
   );
 }
 
-function Copyable({ name, text }: { name: string; text: string }) {
+export function Copyable({ name, text }: { name: string; text: string }) {
   const [copied, setCopied] = useState(false);
+  const copy = () =>
+    void navigator.clipboard.writeText(text).then(
+      () => setCopied(true),
+      () => setCopied(false), // no clipboard permission: the text is selectable
+    );
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-3">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className="font-semibold">{name}</span>
-        <button className="link" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}>
+        <button className="link inline-flex items-center gap-1.5" onClick={copy}>
+          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="bg-paper border-line overflow-x-auto rounded-lg border p-3 text-sm">{text}</pre>
+      <pre className="bg-page border-line overflow-x-auto rounded-xl border p-3 text-sm select-all">{text}</pre>
     </div>
   );
 }

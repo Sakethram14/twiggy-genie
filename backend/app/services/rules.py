@@ -5,16 +5,14 @@ Limits only ever tighten: diets are all enforced together, allergens are added t
 
 from dataclasses import dataclass
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from app.config import get_settings
 from app.geo import Point
 from app.guardrails import Violation, check_dish, normalize_allergens, normalize_diet
+from app.meals import INDIA
 from app.models import Dish, Profile, Restaurant
 from app.money import to_paise
 from app.schemas import Limits
-
-INDIA = ZoneInfo("Asia/Kolkata")
 
 
 @dataclass(frozen=True)

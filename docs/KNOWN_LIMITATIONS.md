@@ -26,7 +26,13 @@
 - Limits are read by patterns, so an unusual phrasing can be missed. What was understood is always shown above the message
   box.
 
+**Voice**
+- Works where the browser has speech recognition: Chrome, Edge and Safari, not Firefox. Checked with a simulated engine in
+  automated tests; accents and noise depend on the browser.
+- Chrome sends audio to Google to transcribe it.
+
 **Delivery and orders**
+- Which dishes suit which time of day is our own list. The dataset does not say.
 - Times use straight-line distance and a fixed speed. There is no traffic or routing.
 - Addresses are free text. Without a shared location, times are calculated from the city centre.
 - The simulator runs on a fixed schedule of 3.5 minutes. No restaurant can reject an order.

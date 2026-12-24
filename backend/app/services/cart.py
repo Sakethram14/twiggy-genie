@@ -37,9 +37,7 @@ def change(db: Session, profile: Profile, dish_id: str, quantity: int, mode: Mod
     """add: put `quantity` more in. set: make it exactly `quantity` (0 removes). replace_cart: start over."""
     limit = get_settings().max_quantity_per_dish
     if quantity < (0 if mode == "set" else 1) or quantity > limit:
-        raise DomainError(
-            "INVALID_QUANTITY", f"Quantity must be between 1 and {limit}. Use mode 'set' with 0 to remove a dish.", 422
-        )
+        raise DomainError("INVALID_QUANTITY", f"One order can have 1 to {limit} of a dish.", 422, maximum=limit)
     dish = db.get(Dish, dish_id.strip().upper())
     if dish is None:
         raise DomainError("DISH_NOT_FOUND", "There is no dish with that id.", 404)
@@ -131,6 +129,7 @@ def cart_out(cart: Cart, profile: Profile) -> CartOut:
             LineOut(
                 dish_id=item.dish_id,
                 name=item.dish.name,
+                veg_type=item.dish.veg_type,
                 quantity=item.quantity,
                 unit_price=to_rupees(item.dish.price_paise),
                 line_total=to_rupees(item.dish.price_paise * item.quantity),
@@ -141,6 +140,12 @@ def cart_out(cart: Cart, profile: Profile) -> CartOut:
         eta_minutes=cart_eta(cart, profile),
         warnings=warnings,
     )
+
+
+def empty(db: Session, profile: Profile) -> CartOut:
+    cart = lock_cart(db, profile.user_id)
+    clear(db, cart)
+    return cart_out(cart, profile)
 
 
 def view(db: Session, profile: Profile) -> CartOut:

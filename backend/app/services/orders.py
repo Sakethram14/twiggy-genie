@@ -40,6 +40,7 @@ def order_out(order: Order, now: datetime) -> OrderOut:
     return OrderOut(
         order_id=order.id,
         status=status,
+        restaurant_id=order.restaurant_id,
         restaurant_name=order.restaurant.name,
         items=[
             LineOut(

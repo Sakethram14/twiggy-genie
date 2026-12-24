@@ -12,9 +12,9 @@ from app import geo
 from app.errors import DomainError
 from app.models import Dish, Profile, Restaurant, utcnow
 from app.money import to_paise, to_rupees
-from app.schemas import DishOut, Limits, MenuOut, RestaurantHit, RestaurantOut, SearchOut
+from app.schemas import DishAt, DishOut, Limits, MenuOut, RestaurantHit, RestaurantOut, SearchOut
 from app.services.rules import Rules, accepting_orders
-from app.services.taste import RATING_BOOST, usual_cuisines
+from app.services.taste import RATING_BOOST, usual_cuisines, usual_dish_ids
 
 SortBy = Literal["best_match", "price", "eta", "rating"]
 DISHES_PER_RESTAURANT = 3
@@ -46,6 +46,23 @@ def dish_out(dish: Dish, rules: Rules, km: float) -> DishOut:
         allowed=not problems,
         blocked_reasons=[p.message for p in problems],
     )
+
+
+def dish_at(dish: Dish, rules: Rules) -> DishAt:
+    place = dish.restaurant
+    fields = dish_out(dish, rules, distance_to(rules, place)).model_dump()
+    return DishAt(**fields, restaurant_id=place.id, restaurant=place.name)
+
+
+def usual_dishes(db: Session, profile: Profile, rules: Rules) -> list[DishAt]:
+    """The dishes this user keeps ordering that they can still have now, here, under today's rules."""
+    found = (db.get_one(Dish, dish_id) for dish_id in usual_dish_ids(db, profile))
+    now = utcnow()
+    return [
+        dish_at(d, rules)
+        for d in found
+        if not rules.violations(d) and accepting_orders(d.restaurant, now) and d.restaurant.city == profile.city
+    ]
 
 
 def restaurant_fields(restaurant: Restaurant, km: float) -> dict[str, object]:
@@ -183,6 +200,7 @@ def search(
         restaurants=hits[:limit],
         excluded=dict(excluded),
         usual_cuisines=usual,
+        usual_dishes=usual_dishes(db, profile, rules),
         did_you_mean=_similar_names(query, sorted(names)) if query and no_name_fits else [],
         dishes_here=sorted(allowed_here) if no_name_fits else [],
     )

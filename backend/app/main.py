@@ -7,8 +7,9 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import func, select
+from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
 from app.api import accounts, chat, commerce
@@ -18,6 +19,7 @@ from app.errors import DomainError
 from app.mcp_server import mcp, mcp_app
 from app.models import Dish
 from app.observability import RequestLogMiddleware, configure_logging, log
+from app.web import SecurityHeadersMiddleware, serve
 
 configure_logging()
 settings = get_settings()
@@ -38,6 +40,7 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Mcp-Session-Id", "WWW-Authenticate", "X-Request-Id"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestLogMiddleware)
 
 
@@ -57,6 +60,12 @@ def on_invalid_request(_: Request, error: RequestValidationError) -> JSONRespons
     # Field names and reasons only. Echoing the input back could repeat a password.
     fields = [{"field": ".".join(map(str, e["loc"])), "problem": e["msg"]} for e in error.errors()]
     return error_response("INVALID_INPUT", "Some fields are missing or invalid.", 422, {"fields": fields})
+
+
+@app.exception_handler(HTTPException)
+def on_http_error(_: Request, error: HTTPException) -> JSONResponse:
+    """The framework's own refusals, such as a wrong method, in the same shape as ours."""
+    return error_response(str(error.detail).upper().replace(" ", "_"), str(error.detail), error.status_code)
 
 
 @app.exception_handler(Exception)
@@ -92,15 +101,8 @@ app.include_router(chat.router)
 app.router.routes.append(Route("/mcp", endpoint=mcp_app))
 
 
-@app.get("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def web_app(path: str) -> Response:
-    """Serve the built frontend. Unknown paths get index.html so client-side views survive a refresh."""
     if path.startswith(("api/", "mcp")):
         return error_response("NOT_FOUND", "No such endpoint.", 404)
-    root = settings.frontend_dist.resolve()
-    file = (root / path).resolve()
-    if path and file.is_file() and file.is_relative_to(root):
-        return FileResponse(file)
-    if (root / "index.html").is_file():
-        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
-    return error_response("NOT_FOUND", "The web app has not been built. See the README.", 404)
+    return serve(path) or error_response("NOT_FOUND", "There is no such page.", 404)

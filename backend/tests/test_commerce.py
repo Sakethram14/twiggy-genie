@@ -1,7 +1,11 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 from conftest import code
 
 from app.db import transaction
+from app.meals import SUITS, meal_at
 from app.models import Dish, Restaurant
 
 
@@ -174,3 +178,27 @@ def test_past_orders_nudge_ranking_but_never_filter(client, person):
     off = {"diet": "nonveg", "city": "Pune", "use_order_history": False}
     client.put("/api/me/profile", headers=user.headers, json=off)
     assert cuisines()[:2] == (before, [])
+
+
+def test_home_suits_the_time_of_day_and_the_profile(person):
+    ist = ZoneInfo("Asia/Kolkata")
+    assert [meal_at(datetime(2026, 1, 1, h, tzinfo=ist)) for h in (4, 5, 11, 16, 19, 23)] == [
+        "late night", "breakfast", "lunch", "snacks", "dinner", "late night",
+    ]  # fmt: skip
+    data = person(diet="veg", allergens=["dairy"], city="Bengaluru").get("/home").json()
+    assert data["for_now"] and data["closed"] and sum(c["restaurants"] for c in data["cuisines"]) > 0
+    for dish in data["for_now"]:
+        assert dish["allowed"] and dish["veg_type"] == "veg" and "dairy" not in dish["allergens"]
+        assert dish["name"].split(" (")[0] in SUITS[data["meal"]]
+
+
+def test_empty_the_cart(person):
+    user = person(diet="veg", city="Bengaluru")
+    assert user.add("D0001").json()["items"]
+    assert user.client.delete("/api/cart", headers=user.headers).json()["items"] == []
+
+
+@pytest.mark.parametrize("path", ["/restaurants/%00/menu", "/orders/%00"])
+def test_unstorable_characters_are_a_client_error(person, path):
+    response = person().get(path)
+    assert response.status_code == 422 and response.json()["error"]["code"] == "INVALID_INPUT"

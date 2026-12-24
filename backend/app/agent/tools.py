@@ -164,6 +164,10 @@ class Toolbox:
         return {k: ("(kept on the server)" if v else v) if k == "confirmation_id" else v for k, v in data.items()}
 
 
+def option_from_usual(dish: dict[str, Any]) -> Option:
+    return Option(dish_id=dish["id"], **{k: dish[k] for k in Option.model_fields if k != "dish_id"})
+
+
 def options_from(restaurant: dict[str, Any], dishes: list[dict[str, Any]]) -> list[Option]:
     return [
         Option(

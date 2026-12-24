@@ -8,6 +8,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Told when the server no longer accepts our token, so the app can go back to the start page. */
+export const session = { expired: () => {} };
+
 async function send(token: string | null, method: string, path: string, body?: unknown, signal?: AbortSignal) {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -21,6 +24,7 @@ async function send(token: string | null, method: string, path: string, body?: u
   }
   if (!response.ok) {
     const problem = (await response.json().catch(() => null))?.error;
+    if (response.status === 401 && token) session.expired();
     throw new ApiError(problem?.code ?? "UNKNOWN", problem?.message ?? "Something went wrong. Try again.", response.status);
   }
   return response;
@@ -65,5 +69,24 @@ export const rupees = (amount: number) =>
   `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 })}`;
 
 export const label = (code: string) => code.replaceAll("_", " ").toLowerCase();
+
+/** localStorage throws in some private windows. Forgetting is better than a blank page. */
+export const storage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string | null) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      // Not remembered. The session still works until the tab is closed.
+    }
+  },
+};
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");

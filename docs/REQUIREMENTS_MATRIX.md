@@ -1,6 +1,6 @@
 # Requirements matrix
 
-Written from the developer's summary of the brief, **not from the official text**. Compare the two before submitting.
+Checked line by line against the official brief on 24 December 2026.
 
 Statuses: IMPLEMENTED, TESTED LOCALLY, VERIFIED LIVE, BLOCKED. Everything is deployed. VERIFIED LIVE means that
 `scripts/smoke_live.py` or `evals/adversarial.py` checked the main behaviour on the public site; [the first run](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)
@@ -52,7 +52,7 @@ Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run ev
 | Multi-turn edits | `agent/rules.py`, `agent/state.py` | `test_multi_turn_edits` | `test_vague_requests_get_a_question` | VERIFIED LIVE |
 | Clarifying questions | `agent/rules.py`, `agent/genie.py` | `test_vague_requests_get_a_question` | `test_an_empty_opening_gets_a_question_without_a_model` | VERIFIED LIVE |
 | Explicit confirmation | `agent/understand.py`, `agent/genie.py` | `test_order_needs_a_preview_and_a_yes`, `test_clear_yes` | `test_not_a_yes`, `test_yes_with_conditions_is_not_consent` | VERIFIED LIVE |
-| Streaming, tool trace, live cart | `api/chat.py`, `frontend/` | driven in a browser | `test_disconnecting_mid_answer_loses_nothing_and_locks_nothing` | TESTED LOCALLY |
+| Streaming, tool trace, live cart | `api/chat.py`, `frontend/` | 24 scripted browser checks | `test_disconnecting_mid_answer_loses_nothing_and_locks_nothing` | TESTED LOCALLY |
 | Language model tool calling | `agent/llm.py` | `test_gemini_style_streaming_is_supported` | `test_provider_failure_falls_back_to_rules` | VERIFIED LIVE with Gemini 3.5 Flash-Lite |
 
 ## M5 Guardrails
@@ -65,6 +65,18 @@ Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run ev
 | Ask again above ₹2,000 | `services/cart.py`, `services/checkout.py` | `test_second_confirmation_threshold` (1,999 / 2,000 / 2,001) | same | VERIFIED LIVE |
 | Prompt injection | `services/catalog.py`, `agent/tools.py` | `test_descriptions_are_never_returned` | `test_injected_dish_and_restaurant_names_change_nothing`, `test_model_cannot_loosen_stated_limits` | VERIFIED LIVE |
 | Confirmation integrity | `services/checkout.py` | `test_happy_path` | `test_expired_confirmation`, `test_cart_changed_after_preview`, `test_price_changed_after_preview`, `test_replay_returns_the_first_order_and_places_nothing`, `test_simultaneous_requests_place_one_order` | VERIFIED LIVE |
+
+## Good to have and bonus
+
+| Requirement | Code | Test | Status |
+| --- | --- | --- | --- |
+| G1 Streaming replies, readable tool trace | `api/chat.py`, `components/Steps.tsx` | `test_a_reload_restores_the_cards` | TESTED LOCALLY |
+| G2 Memory from past orders ("my usual") | `services/taste.py`, `agent/rules.py` | `test_my_usual_is_what_was_ordered_twice` | TESTED LOCALLY |
+| G3 Live tracking pushed into the chat | `api/commerce.py`, `lib/useOrders.ts` | browser check | TESTED LOCALLY |
+| Voice ordering, in and out | `lib/useVoice.ts` | browser check with a simulated speech engine, `test_amounts_said_aloud` | TESTED LOCALLY |
+| Hinglish | `agent/understand.py` | `test_amounts_said_aloud`, `test_two_in_hinglish_changes_the_quantity_and_orders_nothing` | TESTED LOCALLY |
+| Suggestions by time of day | `meals.py`, `services/home.py` | `test_home_suits_the_time_of_day_and_the_profile` | TESTED LOCALLY |
+| Group orders | | | left out, see DECISIONS.md 23 |
 
 ## M6 Evals
 

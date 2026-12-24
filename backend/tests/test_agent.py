@@ -175,6 +175,55 @@ def test_conversations_are_private(genie):
     assert response.status_code == 404
 
 
+def test_two_in_hinglish_changes_the_quantity_and_orders_nothing(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    user.say("order masala dosa")
+    turn = user.say("do kar do")
+    assert user.orders() == [] and turn.preview["items"][0]["quantity"] == 2
+    assert user.say("haan kar do").order
+
+
+def test_one_more_adds_one(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    user.say("order two masala dosas")
+    assert user.say("one more").preview["items"][0]["quantity"] == 3
+
+
+def test_a_higher_budget_rescues_the_same_cart(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    first = user.say("order masala dosa under 300").preview
+    assert user.say("make it two").preview is None
+    after = user.say("ok, up to 5000").preview
+    assert after["items"][0]["dish_id"] == first["items"][0]["dish_id"] and after["items"][0]["quantity"] == 2
+
+
+def test_my_usual_is_what_was_ordered_twice(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    assert "don't know your usual" in user.say("my usual").text
+    for _ in range(2):
+        user.say("order masala dosa")
+        dish = user.say("yes").order["items"][0]["dish_id"]
+    assert user.say("order my usual").preview["items"][0]["dish_id"] == dish
+    assert user.http.get("/api/home").json()["usual_dishes"][0]["id"] == dish
+
+
+def test_an_unclear_yes_is_asked_again(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    user.say("order masala dosa")
+    turn = user.say("sounds good")
+    assert turn.preview and user.orders() == []
+
+
+def test_a_reload_restores_the_cards(genie):
+    user = genie(diet="veg", city="Bengaluru")
+    user.say("order masala dosa under 500")
+    saved = user.http.get("/api/conversations/latest").json()
+    last = saved["messages"][-1]
+    assert saved["awaiting_yes"] and saved["limits"] == {"max_total": 500}
+    assert last["cards"]["preview"]["items"] and last["steps"][0]["tool"] == "search_restaurants"
+    assert "cnf_" not in json.dumps(saved)  # the permission to order still never reaches the browser
+
+
 # --- model loop -----------------------------------------------------------------------------
 
 
@@ -442,7 +491,7 @@ def test_unknown_price_is_reported_as_unknown(genie, model, monkeypatch):
     assert genie().say("what goes well with rain?").done["cost_usd"] is None
 
 
-@pytest.mark.parametrize("text", ["something nice", "make it two", "I'm hungry, surprise me"])
+@pytest.mark.parametrize("text", ["something nice", "make it two", "I'm hungry"])
 def test_an_empty_opening_gets_a_question_without_a_model(genie, model, text):
     user = genie()
     turn = user.say(text)

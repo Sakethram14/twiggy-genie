@@ -10,7 +10,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.agent.vocabulary import CUISINES, DISHES, NOISE, NUMBERS, ORDINALS, YES, YES_FILLER
+from app.agent.vocabulary import (
+    CUISINES,
+    DISHES,
+    HUNDREDS,
+    NOISE,
+    NUMBERS,
+    ORDINALS,
+    TENS,
+    YES,
+    YES_FILLER,
+)
 from app.guardrails import ALLERGEN_ALIASES
 
 Intent = Literal[
@@ -19,12 +29,16 @@ Intent = Literal[
     "track",
     "cancel",
     "cart",
+    "clear",
     "checkout",
     "quantity",
     "remove",
     "swap",
     "pick",
+    "usual",
+    "suggest",
     "greet",
+    "thanks",
     "search",
     "unclear",
 ]
@@ -36,6 +50,7 @@ class Understanding(BaseModel):
     query: str = ""  # dish or restaurant words to search for
     target: str = ""  # for remove and swap: the thing already in the cart
     quantity: int | None = None
+    more: bool = False  # "one more": add to what is there instead of replacing it
     pick: int | None = None  # "the second one"
     dish_id: str | None = None
     order_id: str | None = None
@@ -49,6 +64,7 @@ class Understanding(BaseModel):
     unknown_allergens: list[str] = Field(default_factory=list)  # stated, but the data cannot check them
     relative: Literal["cheaper", "faster", "milder", "spicier"] | None = None
     clears_limits: bool = False  # "no budget limit": drops budget, time and spice, never diet or allergens
+    meal: str | None = None  # "something for breakfast"
     only_filler: bool = False  # "something nice", "make it two": no word that says what or where
 
     @property
@@ -61,7 +77,7 @@ class Understanding(BaseModel):
 # --- phrases --------------------------------------------------------------------------------
 
 NUM = rf"(\d+|{'|'.join(NUMBERS)})"
-AMOUNT = r"(?:₹|rs\.?|inr)?\s*(\d{2,6}(?:\.\d{1,2})?)\s*(?:₹|rs\b\.?|rupees?|bucks|/-)?"
+AMOUNT = r"(?:₹|rs\.?|inr)?\s*(\d{2,6}(?:\.\d{1,2})?)\s*(?:₹|rs\b\.?|rupees?|rupaye|bucks|/-)?"
 AT_MOST = r"under|below|within|less than|up ?to|at most|not more than|cheaper than|max(?:imum)?|budget(?: is| of)?"
 TOTAL_PATTERNS = (
     rf"\b(?:{AT_MOST})\s*{AMOUNT}",  # under 300, max ₹250
@@ -73,6 +89,7 @@ MINUTES = (
 )
 QUANTITY_PATTERNS = (
     rf"\bmake (?:it|that|them)\s+{NUM}\b",
+    rf"\b{NUM} kar\b",  # "do kar do"
     rf"\bfor {NUM}\b",
     rf"\b{NUM}\s*(?:x|plates?|portions?|servings?|pieces?|of (?:them|those|it|these))\b",
     r"\bx\s*(\d+)\b",
@@ -84,8 +101,18 @@ RESTAURANT = r"\b[a-z]+ (?:cafe|co|corner|darbar|express|house|hub|junction|kitc
 NO = r"^(?:no|nope|nah|nahi|nahin|don'?t|do not|stop|not now|never ?mind|mat karo|leave it|wait)\b"
 WANTS_ORDER = r"\b(?:order|get me|i want|i'll have|i will have|bring me|buy|book|mangao|mangwao|chahiye|add)\b"
 TRACK = r"\b(?:track|where(?:'s| is)|status|kahan|kitni der|how long)\b"
+CART = r"\b(?:cart|basket|how much|cost|total|kitne ka|kitna hua)\b"
+EMPTY_CART = r"\b(?:clear|empty|reset)\b.*\b(?:cart|basket|everything)\b|\bstart (?:over|again)\b|\bremove everything\b"
+USUAL = r"\b(?:my|the|your) usual\b|\bsame as (?:last time|usual|before)\b|\bwahi (?:wala|phir se)\b"
+SUGGEST = (
+    r"\bwhat (?:should|can|do) (?:i|we) (?:eat|have|order|get)\b"
+    r"|\b(?:suggest|recommend|ideas?|surprise me)\b|\bkya kha\w+\b"
+)
+MEAL = r"\b(breakfast|lunch|snacks?|dinner|late night)\b"
+ASKS_FOR = r"\b(?:have|got|any|serve|find|show|search|milega|hai kya)\b"  # "do you have pizza?"
 CHECKOUT = r"\b(?:check ?out|review (?:the |my )?order|place (?:the |my )?order|preview|that'?s all|bas itna)\b"
-GREETING = r"^(?:hi|hello|hey|namaste|help|what can you do)\b"
+GREETING = r"^(?:hi|hello|hey|namaste|help|what can you do|who are you)\b"
+THANKS = r"^(?:thanks?|thank you|shukriya|dhanyavaad|great|perfect|nice|cool|awesome)\b"
 
 _ALLERGEN_WORDS = "|".join(sorted(ALLERGEN_ALIASES, key=len, reverse=True)).replace("tree_nut", "tree[ -]?nut")
 ALLERGEN = rf"(?:{_ALLERGEN_WORDS})s?"
@@ -97,12 +124,41 @@ AVOID_PATTERNS = (
 )
 
 
+def numbers_to_digits(text: str) -> str:
+    """Write amounts said aloud as digits, so "under two fifty" is a budget and not a quantity of two.
+
+    Single words up to ten stay as they are ("make it two"): the patterns above read those.
+    """
+    units, tens = "|".join(NUMBERS), "|".join(TENS)
+
+    def value(word: str | None) -> int:
+        return 0 if not word else int(word) if word.isdigit() else NUMBERS.get(word) or TENS[word]
+
+    def hundreds(m: re.Match[str]) -> str:
+        times = HUNDREDS.get(m[1] or "") or value(m[1]) or 1
+        return str(int(times * 100) + value(m[2]))
+
+    text = re.sub(rf"\b({tens})[ -]({units})\b", lambda m: str(TENS[m[1]] + NUMBERS[m[2]]), text)
+    text = re.sub(
+        rf"\b(?:({units}|{'|'.join(HUNDREDS)}|\d) |a )?(?:hundred|sau)\b(?: (?:and )?({tens}|\d\d)\b)?", hundreds, text
+    )
+    text = re.sub(rf"\b({units}) ({tens}|\d\d)\b", lambda m: str(NUMBERS[m[1]] * 100 + value(m[2])), text)
+    text = re.sub(
+        rf"\b(?:({units}|\d+) |a )?(?:thousand|hazaa?r)\b(?: (\d{{3}})\b)?",
+        lambda m: str((value(m[1]) or 1) * 1000 + value(m[2])),
+        text,
+    )
+    text = re.sub(rf"\b({tens})\b", lambda m: str(TENS[m[1]]), text)
+    # "do" is two before a dish, a portion word or "kar" ("do kar do" is "make it two").
+    return re.sub(rf"\bdo (?=(?:kar|plates?|portions?|{'|'.join(DISHES)})s?\b)", "2 ", text)
+
+
 class _Reader:
     """Takes recognised phrases out of the text one by one, so nothing is read twice."""
 
     def __init__(self, text: str):
         text = re.sub(r"(?<=\d),(?=\d\d)", "", text.lower().replace("’", "'"))  # 1,200 is one number
-        self.text = re.sub(r"[^\w\s₹'./,-]", " ", text).strip()
+        self.text = numbers_to_digits(re.sub(r"[^\w\s₹'./,-]", " ", text).strip())
 
     def take(self, *patterns: str) -> re.Match[str] | None:
         for pattern in patterns:
@@ -126,7 +182,8 @@ def is_yes(text: str) -> bool:
         r"(?:please )?(?:order|book) (?:it|this|that|karo|kardo|kar do)(?: now)?(?: please)?\W*", text.lower()
     ):
         return True
-    words = re.findall(r"[a-z']+|\d+", text.lower())
+    text = re.sub(r"\b(?:please do(?: it)?|do it|kar ?do)\b", "yes", text.lower())
+    words = re.findall(r"[a-z']+|\d+", text)
     return all(w in YES | YES_FILLER for w in words) and any(w in YES for w in words)
 
 
@@ -199,7 +256,7 @@ def _read_edit(reader: _Reader, out: Understanding) -> None:
         out.target = " ".join(singular(w) for w in re.findall(r"[a-z]+", match["old"]) if w not in NOISE)
 
 
-def _read_dish(reader: _Reader, out: Understanding) -> None:
+def _read_dish(reader: _Reader, out: Understanding, said: str) -> None:
     restaurant = re.search(RESTAURANT, reader.text)
     if restaurant:
         out.query = restaurant[0]
@@ -220,31 +277,46 @@ def _read_dish(reader: _Reader, out: Understanding) -> None:
     out.only_filler = all(len(w) == 1 for w in words)  # the m of "I'm" says nothing either
     known = [w for w in words if w in DISHES]
     unknown = [w for w in words if w not in DISHES and w not in ORDINALS and len(w) > 2]
-    # A short unknown phrase is probably a dish we do not have ("pizza"). A long one is just chat.
-    out.query = " ".join(known or (unknown if len(unknown) <= 2 else []))
+    # Unknown words are a dish we do not have ("pizza") when the user asks for something or says little else.
+    # In a longer sentence they are just chat.
+    asking = re.search(f"{WANTS_ORDER}|{ASKS_FOR}", said) or len(re.findall(r"\w+", said)) <= 3
+    out.query = " ".join(known or (unknown if asking and len(unknown) <= 2 else []))
     if out.query == "veg":  # "veg food" is a diet, not a dish
         out.query, out.diet = "", out.diet or "veg"
+
+
+def _read_meal(said: str, out: Understanding) -> None:
+    if match := re.search(MEAL, said):
+        out.meal = "snacks" if match[1].startswith("snack") else match[1]
 
 
 def _choose_intent(said: str, out: Understanding) -> Intent:
     if re.search(r"\bcancel\b", said):
         return "cancel"
+    if re.search(EMPTY_CART, said):
+        return "clear"
     if out.intent in ("swap", "remove"):
         return out.intent
     if re.search(TRACK, said) and not out.query:
         return "track"
-    if re.search(NO, said) and not out.query and not out.states_limits:
+    if re.search(NO, said) and not (out.query or out.pick or out.quantity or out.states_limits):
         return "decline"
     if re.search(CHECKOUT, said):
         return "checkout"
-    if re.search(r"\b(?:cart|basket)\b", said) and not out.query and not out.dish_id:
+    if re.search(CART, said) and not (out.query or out.dish_id or out.states_limits):
         return "cart"
+    if re.search(USUAL, said) and not out.query:
+        return "usual"
+    if (out.meal or re.search(SUGGEST, said)) and not (out.query or out.dish_id or out.pick or out.states_limits):
+        return "suggest"
     if out.dish_id or (out.pick and not out.query):
         return "pick"
     if out.query or out.states_limits:
         return "search"
     if out.quantity:
         return "quantity"
+    if re.search(THANKS, said):
+        return "thanks"
     return "greet" if re.search(GREETING, said) else "unclear"
 
 
@@ -257,7 +329,9 @@ def understand(text: str) -> Understanding:
     _read_allergens(reader, out)
     _read_limits(reader, out)
     _read_edit(reader, out)
-    _read_dish(reader, out)
+    _read_dish(reader, out, said)
+    _read_meal(said, out)
+    out.more = bool(out.quantity and re.search(rf"\b(?:{NUM} more|{NUM} aur)\b", said))
     out.wants_order = bool(re.search(WANTS_ORDER, said) or (out.quantity and out.query))
     out.intent = _choose_intent(said, out)
     return out

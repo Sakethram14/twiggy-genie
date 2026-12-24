@@ -34,10 +34,14 @@ class ProfileIn(BaseModel):
     use_order_history: bool = True
 
 
-class SignupIn(ProfileIn):
+class AccountIn(BaseModel):
     email: Email
     password: Annotated[str, StringConstraints(min_length=8, max_length=128)]
     name: ShortText
+
+
+class SignupIn(AccountIn, ProfileIn):
+    pass
 
 
 class LoginIn(BaseModel):
@@ -112,6 +116,13 @@ class RestaurantOut(BaseModel):
     distance_km: float
 
 
+class DishAt(DishOut):
+    """A dish on its own, so it says where it comes from."""
+
+    restaurant_id: str
+    restaurant: str
+
+
 class RestaurantHit(RestaurantOut):
     matching_dishes: list[DishOut] = Field(description="Best allowed dishes here that match the search")
 
@@ -127,6 +138,9 @@ class SearchOut(BaseModel):
     usual_cuisines: list[str] = Field(
         default_factory=list, description="Cuisines ranked slightly higher because the user orders them often"
     )
+    usual_dishes: list[DishAt] = Field(
+        default_factory=list, description="What the user keeps ordering ('my usual'), most often first"
+    )
     did_you_mean: list[str] = Field(
         default_factory=list, description="Similar restaurant names, given only when nothing matched the query"
     )
@@ -135,6 +149,22 @@ class SearchOut(BaseModel):
         description="Every kind of dish the user can have in this city, given only when nothing matched the query. "
         "Search again with the closest one.",
     )
+
+
+class CuisineOut(BaseModel):
+    name: str
+    restaurants: int = Field(description="How many are open now in the user's city")
+
+
+class HomeOut(BaseModel):
+    """What the app shows before the user has asked for anything."""
+
+    city: str
+    meal: str = Field(description="breakfast, lunch, snacks, dinner or late night, by the clock in India")
+    for_now: list[DishAt] = Field(description="Allowed dishes that suit this time of day, best first")
+    usual_dishes: list[DishAt]
+    cuisines: list[CuisineOut]
+    closed: list[RestaurantOut] = Field(description="Restaurants that cannot take orders at the moment")
 
 
 class MenuOut(BaseModel):
@@ -148,6 +178,7 @@ class MenuOut(BaseModel):
 class LineOut(BaseModel):
     dish_id: str
     name: str
+    veg_type: str | None = Field(None, description="Left out for past orders")
     quantity: int
     unit_price: Rupees
     line_total: Rupees
@@ -179,6 +210,7 @@ class EventOut(BaseModel):
 class OrderOut(BaseModel):
     order_id: str
     status: OrderStatus
+    restaurant_id: str
     restaurant_name: str
     items: list[LineOut]
     total: Rupees

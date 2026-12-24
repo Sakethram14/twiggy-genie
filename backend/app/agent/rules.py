@@ -9,9 +9,10 @@ from collections.abc import Callable
 from typing import Any
 
 from app.agent.state import AgentState, Offer, Option
-from app.agent.tools import Toolbox, ToolResult, options_from
+from app.agent.tools import Toolbox, ToolResult, option_from_usual, options_from
 from app.agent.understand import Understanding
 from app.guardrails import NAME_IMPLIES
+from app.meals import SUITS, india_now, meal_at
 from app.money import rupees
 from app.schemas import ProfileOut
 
@@ -47,6 +48,8 @@ class RulesEngine:
     async def _on_search(self) -> str:
         said, state = self.said, self.state
         refining = not said.query and not said.cuisine and bool(state.query or state.cuisine or state.shown)
+        if refining and self._only_new_caps() and (cart := await self._cart_with_new_caps()):
+            return cart
         if not refining:
             state.query, state.cuisine = said.query, said.cuisine
             state.quantity = said.quantity or 1
@@ -62,6 +65,21 @@ class RulesEngine:
         state.shown = found[:3]
         return f"Here is what fits:\n{listing(state.shown)}\nTell me which one, or say what to change."
 
+    def _only_new_caps(self) -> bool:
+        """The message changes the budget or the time, and nothing about the food."""
+        said = self.said
+        food = (said.quantity, said.relative, said.diet, said.avoid_allergens, said.min_spice, said.max_spice)
+        return bool(said.max_total or said.max_eta_minutes or said.clears_limits) and not any(food)
+
+    async def _cart_with_new_caps(self) -> str | None:
+        """ "Okay, up to 700" after a cart was too expensive: check that cart again before looking for other food."""
+        cart = (await self.box.call("view_cart")).data
+        on_the_table = {o.dish_id for o in self.state.shown}
+        if not any(item["dish_id"] in on_the_table for item in cart["items"]):
+            return None
+        checked = await self.preview("That works.")
+        return checked if self.state.pending else None
+
     async def _search(self, query: str, cuisine: str | None, **extra: float | None) -> list[Option]:
         state = self.state
         # The budget covers the whole order, so each portion gets its share, rounded down to the paisa.
@@ -71,6 +89,8 @@ class RulesEngine:
         best_per_restaurant: dict[str, Option] = {}
         for option in self.box.found if self.last_result.ok else []:
             best_per_restaurant.setdefault(option.restaurant_id, option)
+        if len(best_per_restaurant) == 1:  # one restaurant, perhaps asked for by name: show more of its menu
+            return self.box.found
         return list(best_per_restaurant.values())
 
     def _relative_limits(self) -> dict[str, float | None]:
@@ -175,7 +195,7 @@ class RulesEngine:
         added = await self.box.call("add_to_cart", dish_id=option.dish_id, quantity=state.quantity, mode=mode)
         if not added.ok:
             return added.message
-        note = f"\nOther good matches: {'; '.join(describe(o) for o in others)}." if others else ""
+        note = f"\n\nYou could also have {', or '.join(describe(o) for o in others)}." if others else ""
         return await self.preview(f"I picked {option.name} from {option.restaurant}.") + note
 
     async def preview(self, intro: str) -> str:
@@ -184,11 +204,13 @@ class RulesEngine:
             return f"{intro} But I can't take it further: {preview.message} Tell me what to change."
         data = preview.data
         items = ", ".join(f"{i['quantity']} × {i['name']}" for i in data["items"])
-        where = f"about {data['eta_minutes']} min, to {data['delivery_address']}"
-        text = f"{intro}\n{items}\nTotal {rupees(data['total'])}, {where}."
+        text = (
+            f"{intro} {items}: {rupees(data['total'])} in total, about {data['eta_minutes']} min to "
+            f"{data['delivery_address']}."
+        )
         if data["second_confirmation_reasons"]:
-            text += f"\n{' '.join(data['second_confirmation_reasons'])} I will ask you twice before ordering."
-        return f"{text}\nNothing is ordered yet. Shall I place it?"
+            text += f" {' '.join(data['second_confirmation_reasons'])} I will ask you twice before ordering."
+        return f"{text} Nothing is ordered yet. Shall I place it?"
 
     async def _on_pick(self) -> str:
         said, state = self.said, self.state
@@ -221,7 +243,7 @@ class RulesEngine:
         item, question = await self._find_in_cart("")
         if item is None:
             return question
-        self.state.quantity = self.said.quantity or 1
+        self.state.quantity = (self.said.quantity or 1) + (item["quantity"] if self.said.more else 0)
         changed = await self.box.call("add_to_cart", dish_id=item["dish_id"], quantity=self.state.quantity, mode="set")
         return await self.preview(f"Changed to {self.state.quantity}.") if changed.ok else changed.message
 
@@ -285,6 +307,35 @@ class RulesEngine:
 
     _on_checkout = _on_cart
 
+    async def _on_clear(self) -> str:
+        items = await self._cart_items()
+        for item in items:
+            await self.box.call("add_to_cart", dish_id=item["dish_id"], quantity=0, mode="set")
+        return "Your cart is empty now. What would you like?" if items else "Your cart is already empty."
+
+    async def _on_usual(self) -> str:
+        usual = (await self.box.call("search_restaurants", limit=1)).data["usual_dishes"]
+        if not usual:
+            return "I don't know your usual yet. Once you order a dish twice, I will. What would you like today?"
+        self.state.quantity = self.said.quantity or 1
+        options = [option_from_usual(d) for d in usual]
+        return await self.choose(options[0], others=options[1:3])
+
+    async def _on_suggest(self) -> str:
+        """Three different dishes that suit the meal the user named, or this time of day."""
+        meal = self.said.meal or meal_at(india_now())
+        self.state.query, self.state.cuisine, self.state.ordering = "", None, False
+        self.state.quantity = self.said.quantity or 1
+        ideas: list[Option] = []
+        for kind in sorted(SUITS[meal]):
+            if found := await self._search(kind, None):
+                ideas.append(found[0])
+        if not ideas:
+            return CLARIFY
+        ideas.sort(key=lambda o: o.rating, reverse=True)
+        self.state.shown = self.box.found = ideas[:3]
+        return f"For {meal}, these are good right now:\n{listing(self.state.shown)}\nWant one of these?"
+
     async def _on_track(self) -> str:
         result = await self.box.call("track_order", order_id=self.said.order_id)
         if not result.ok:
@@ -328,5 +379,10 @@ class RulesEngine:
             "Hi, I'm Genie. Tell me what you feel like eating and any limits, like “spicy, under ₹300, in 30 minutes”."
         )
 
+    async def _on_thanks(self) -> str:
+        return "You're welcome! Tell me when you want something else."
+
     async def _on_unclear(self) -> str:
+        if self.had_preview:  # "sounds good" is not clear enough to spend money on
+            return await self.preview("I only order on a clear “yes”.")
         return CLARIFY

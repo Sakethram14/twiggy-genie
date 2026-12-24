@@ -3,18 +3,23 @@
 @theme {
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;
 
-  --color-steel: #e9edee; /* page: a steel thali */
+  --color-page: #f4f6f7; /* brushed steel */
   --color-paper: #ffffff;
-  --color-ink: #2b1b33;
-  --color-muted: #675b70;
-  --color-line: #d0d7d9;
-  --color-brinjal: #5c2a73; /* actions and the user's own words */
-  --color-brinjal-dark: #47205a;
-  --color-brinjal-soft: #f1eaf4;
-  --color-turmeric: #f4b81b; /* only ever means: waiting for your yes */
-  --color-turmeric-soft: #fdf0c8;
-  --color-leaf: #1f7a45; /* veg mark, done */
-  --color-chilli: #a8321e; /* non-veg mark, errors */
+  --color-ink: #23152b;
+  --color-muted: #675c6f;
+  --color-line: #dfe3e6;
+  --color-brinjal: #5f2878; /* actions and the user's own words */
+  --color-brinjal-dark: #48195d;
+  --color-brinjal-deep: #2c0f3d;
+  --color-brinjal-soft: #f3ecf6;
+  --color-turmeric: #f6b71d; /* only ever means: waiting for your yes */
+  --color-turmeric-soft: #fef5da;
+  --color-leaf: #1b7742; /* veg mark, done */
+  --color-leaf-soft: #e5f3ea;
+  --color-chilli: #ae2f1a; /* non-veg mark, errors */
+  --color-chilli-soft: #fbebe7;
+
+  --shadow-lift: 0 1px 2px rgb(35 21 43 / 0.05), 0 6px 20px rgb(35 21 43 / 0.07);
 }
 
 @layer base {
@@ -24,9 +29,14 @@
     height: 100%;
   }
   body {
-    @apply bg-steel text-ink font-sans antialiased;
-    font-size: 1.0625rem;
+    @apply bg-page text-ink font-sans antialiased;
     line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-stretch: 92%;
+    text-wrap: balance;
   }
   button:not(:disabled),
   summary,
@@ -38,37 +48,46 @@
     outline-offset: 2px;
   }
   dialog::backdrop {
-    background: rgb(43 27 51 / 0.45);
+    background: rgb(35 21 43 / 0.5);
   }
 }
 
 @layer components {
   .btn {
-    @apply bg-brinjal hover:bg-brinjal-dark rounded-lg px-4 py-2 font-semibold text-white disabled:opacity-50;
+    @apply bg-brinjal hover:bg-brinjal-dark inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 leading-tight font-semibold text-white transition-colors disabled:opacity-45;
   }
   .btn-quiet {
-    @apply border-line bg-paper hover:border-brinjal text-ink rounded-lg border px-4 py-2 font-medium disabled:opacity-50;
+    @apply border-line bg-paper hover:border-brinjal hover:text-brinjal inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 leading-tight font-semibold transition-colors disabled:opacity-45;
+  }
+  .icon-btn {
+    @apply hover:bg-brinjal-soft hover:text-brinjal text-muted grid size-10 shrink-0 place-content-center rounded-full transition-colors disabled:opacity-45;
   }
   .field {
-    @apply border-line bg-paper h-11 w-full rounded-lg border px-3;
+    @apply border-line bg-paper h-12 w-full rounded-xl border px-3.5;
   }
   .field:focus-visible {
     outline-width: 2px;
     outline-offset: 0;
   }
   .link {
-    @apply text-brinjal font-medium underline underline-offset-4;
+    @apply text-brinjal font-semibold underline-offset-4 hover:underline;
   }
-  /* Numbers that line up, and a narrower cut for the ticket. */
+  .chip {
+    @apply border-line bg-paper hover:border-brinjal aria-pressed:border-brinjal aria-pressed:bg-brinjal inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-medium whitespace-nowrap transition-colors aria-pressed:text-white;
+  }
+  .card {
+    @apply bg-paper border-line rounded-2xl border;
+  }
+  /* A row that scrolls sideways on small screens without showing a scrollbar. */
+  .shelf {
+    @apply -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6;
+  }
   .figures {
     font-variant-numeric: tabular-nums;
   }
-  .narrow {
-    font-stretch: 85%;
-  }
   /* The torn edge of a kitchen ticket. */
   .ticket {
-    --tooth: 7px;
+    --tooth: 6px;
     background: var(--color-paper);
     padding-block: calc(var(--tooth) + 1rem);
     mask:
@@ -76,24 +95,31 @@
       conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51%
         repeat-x;
   }
-  .working::after {
-    content: "";
-    display: inline-block;
-    width: 1.1em;
-    text-align: left;
-    animation: dots 1.2s steps(1) infinite;
-  }
-  @keyframes dots {
-    0% { content: ""; }
-    25% { content: "."; }
-    50% { content: ".."; }
-    75% { content: "..."; }
+  .loading {
+    @apply bg-line/70 animate-pulse rounded-xl;
   }
 }
 
+@keyframes listen {
+  50% {
+    box-shadow: 0 0 0 10px rgb(174 47 26 / 0);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+dialog[open] {
+  animation: sheet-up 0.18s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .working::after {
-    animation: none;
-    content: "...";
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

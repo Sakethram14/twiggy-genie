@@ -16,7 +16,7 @@ flowchart TB
   subgraph Edge
     REST[api/ REST and SSE]
     MCP[mcp_server.py<br>8 tools, bearer auth]
-    WEB[built web app]
+    WEB[web.py<br>built web app, security headers]
   end
   subgraph Agent [agent/]
     GENIE[genie.py<br>one turn] --> UND[understand.py<br>limits and yes/no]
@@ -26,7 +26,7 @@ flowchart TB
     RULES --> BOX[tools.py<br>policy + MCP client]
   end
   subgraph Domain [services/]
-    CAT[catalog] & CART[cart] & CHK[checkout] & ORD[orders] & ACC[accounts]
+    CAT[catalog] & HOME[home] & CART[cart] & CHK[checkout] & ORD[orders] & ACC[accounts]
   end
   REST --> GENIE
   BOX -->|MCP protocol, bearer token| MCP
@@ -38,7 +38,7 @@ flowchart TB
 
 | Layer | Knows about | Does not know about |
 | --- | --- | --- |
-| `guardrails`, `geo`, `money` | diet, allergens, distance, paise | database, HTTP, models |
+| `guardrails`, `geo`, `money`, `meals` | diet, allergens, distance, paise, time of day | database, HTTP, models |
 | `services/` | business rules, transactions | HTTP, MCP, models |
 | `api/`, `mcp_server.py` | input shapes, identity | business rules |
 | `agent/` | conversation, the MCP tools | the database, the services |
@@ -47,6 +47,20 @@ The agent reaches the shop **only** through the MCP server, using the official S
 is no private path. Both live in the same application, so the client hands its HTTP requests straight to the `/mcp`
 application, authentication included, instead of sending them out over the network and back. Setting `MCP_URL` makes
 Genie use a remote server instead, and a test does exactly that.
+
+### The web app
+
+React with one small hook per concern, and no state library. The server is the source of truth: every change goes there first
+and the screen shows what came back.
+
+| Part | What it does |
+| --- | --- |
+| `lib/useGenie.ts` | Turns the chat stream into messages. Knows when a yes is awaited |
+| `lib/useCart.ts`, `lib/useOrders.ts` | The cart, and orders kept live over server-sent events |
+| `lib/useVoice.ts` | Speech in and out with the browser's own engines. What is heard goes through the same `is_yes()` as typed text |
+| `SignedIn.tsx` | Builds those once, shares them through a context, picks the page from the address |
+| `pages/`, `components/`, `ui/` | Pages, parts that know about Twiggy, and parts that do not |
+| `art/DishArt.tsx` | Draws each dish from its name. The dataset has no photos |
 
 ## Data model
 
@@ -224,7 +238,8 @@ Layers 3 and 4 hold even if the model obeys the injection. That is the point of 
 
 ## Errors and streaming
 
-Expected failures are `DomainError(code, message, status, details)`. REST turns them into a status code and MCP into
+Expected failures are `DomainError(code, message, status, details)`. `transaction()` turns three database problems into one too:
+text PostgreSQL cannot store, two requests racing for one unique value, and a database that is not reachable. REST turns them into a status code and MCP into
 `isError`, with the same body. Unexpected exceptions are logged with a request id and reach the client as a generic
 message. Logs are JSON lines and never contain tokens, passwords or message text.
 

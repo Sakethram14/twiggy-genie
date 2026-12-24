@@ -9,14 +9,27 @@ understand, not lines to memorise. If you would have decided differently, say so
 | # | Files | Lines | You should be able to explain |
 | --- | --- | --- | --- |
 | 1 | `guardrails.py`, `money.py`, `geo.py` | 250 | Who may eat what, and how the ETA is computed |
-| 2 | `models.py` | 220 | Why a confirmation is a table |
+| 2 | `models.py` | 235 | Why a confirmation is a table |
 | 3 | `services/cart.py`, `services/checkout.py` | 300 | **The most important files.** How an order can and cannot happen |
 | 4 | `services/orders.py` | 100 | How a simulator works without a worker |
 | 5 | `mcp_server.py` | 250 | What a tool is and where the user comes from |
-| 6 | `agent/understand.py`, `agent/state.py` | 350 | How a yes is recognised, how "make it two" resolves |
+| 6 | `agent/understand.py`, `agent/state.py` | 420 | How a yes is recognised, how "make it two" resolves |
 | 7 | `agent/tools.py`, `agent/genie.py`, `agent/llm.py` | 620 | What the model may do and what happens when it misbehaves |
-| 8 | `services/catalog.py`, `agent/rules.py` | 530 | Search, and the engine without a model |
-| 9 | `tests/test_checkout.py`, `tests/test_agent.py`, `evals/checks.py` | 700 | What is proven, and what is not |
+| 8 | `services/catalog.py`, `agent/rules.py` | 610 | Search, and the engine without a model |
+| 9 | `frontend/src/lib/` and `SignedIn.tsx` | 800 | How the chat stream becomes a screen, and when a yes is awaited |
+| 10 | `tests/test_checkout.py`, `tests/test_agent.py`, `evals/checks.py` | 940 | What is proven, and what is not |
+
+## The three questions the brief announces
+
+- **Why does the confirmation id live in code?** Because consent must be a fact, not a claim. The id is a database row that says
+  "this user saw this exact cart, total and address". The model never sees it and is not offered `place_order`, so nothing it
+  says can create an order. Anything that changes after the preview makes the id useless. (Section 2.)
+- **How does the agent decide to ask or to act?** In three steps. Code asks when a conversation opens with nothing to go on
+  ("something nice"). Otherwise the model chooses: if the user said "order", it picks and previews; if they are looking, it
+  shows up to three options. And whatever it decides, *ordering* always waits for a yes that `is_yes()` accepts. (Section 4.)
+- **One eval failure and what you changed.** Intent 15: "chicken biryani for two" in Delhi put a chicken *roll* in the cart,
+  because search mixed words from the dish and the restaurant *Biryani Express*. Now all words must fit one name. A good
+  second story is "do kar do", number 10 in ADVERSARIAL_REVIEW.md. (Section 5.)
 
 ## 1. Rules
 
@@ -98,7 +111,18 @@ Run: `python -m evals.run_evals --ids 15 --verbose`
   EVALUATION_REPORT.md, and be able to tell one of the three stories.
 - **Why this model?** The free tier allows about 500 calls a day. The larger Flash models are reported to allow only 20.
 
-## 6. Design and deployment
+## 6. The web app
+
+Run: `npm run dev` in `frontend/`, and open the browser's network tab while you chat.
+
+- **How do tool calls appear while Genie works?** The server sends events. `useGenie` handles each by name and updates the last
+  message.
+- **What if the user changes the cart while a yes is awaited?** The yes is withdrawn on screen, and on the server the cart's
+  version has moved on, so the old confirmation would be refused anyway.
+- **Does a spoken yes count?** Yes, through the same `is_yes()`.
+- **Where do the pictures come from?** `DishArt` draws them from the dish's name.
+
+## 7. Design and deployment
 
 - **Why PostgreSQL?** Row locks, constraints and arrays, all used here.
 - **Why not microservices, LangGraph, a vector database?** DECISIONS.md 1, 5 and 6.

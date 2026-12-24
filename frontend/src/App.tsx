@@ -1,62 +1,68 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, errorText } from "./api";
-import { Welcome } from "./components/Welcome";
-import { Workspace } from "./components/Workspace";
-import type { Me } from "./types";
+import { api, ApiError, errorText, session, storage } from "./lib/api";
+import { navigate } from "./lib/router";
+import type { Me } from "./lib/types";
+import { Landing } from "./pages/Landing";
+import { SignedIn } from "./SignedIn";
+import { Logo } from "./ui/Marks";
+import { Problem } from "./ui/states";
 
-const TOKEN_KEY = "twiggy-token";
+const TOKEN = "twiggy-token";
 
 export function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(() => storage.get(TOKEN));
   const [me, setMe] = useState<Me | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** What a visitor typed on the start page, sent to Genie once they are in. */
+  const [firstWords, setFirstWords] = useState("");
 
-  const signIn = useCallback((value: string) => {
-    localStorage.setItem(TOKEN_KEY, value);
+  const signIn = useCallback((value: string, words = "") => {
+    storage.set(TOKEN, value);
+    setFirstWords(words);
     setProblem(null);
+    setMe(null);
     setToken(value);
+  }, []);
+
+  const forget = useCallback(() => {
+    storage.set(TOKEN, null);
+    setToken(null);
+    setMe(null);
+    navigate("/");
   }, []);
 
   const signOut = useCallback(() => {
     if (token) void api(token, "POST", "/auth/logout").catch(() => undefined);
-    localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
-    setMe(null);
-  }, [token]);
+    forget();
+  }, [token, forget]);
 
   const refresh = useCallback(async () => {
     try {
       setMe(await api<Me>(token, "GET", "/me"));
+      setProblem(null);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        setToken(null);
-      } else {
-        setProblem(errorText(error));
-      }
+      if (!(error instanceof ApiError && error.status === 401)) setProblem(errorText(error));
     }
   }, [token]);
 
   useEffect(() => {
-    if (!token) return;
+    session.expired = forget;
+  }, [forget]);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the user after sign-in
-    void refresh();
+    if (token) void refresh();
   }, [token, refresh]);
 
-  if (!token) return <Welcome onSignIn={signIn} />;
-  if (me) return <Workspace key={token} token={token} me={me} onProfileSaved={refresh} onSignOut={signOut} />;
+  if (!token) return <Landing onSignIn={signIn} />;
+  if (me)
+    return (
+      <SignedIn key={token} token={token} me={me} firstWords={firstWords} refreshMe={refresh} signIn={signIn} signOut={signOut} />
+    );
   return (
-    <main className="grid h-full place-content-center gap-3 p-6 text-center">
-      {problem ? (
-        <>
-          <p>{problem}</p>
-          <button className="btn" onClick={() => void refresh()}>
-            Try again
-          </button>
-        </>
-      ) : (
-        <p className="text-muted working">Opening Twiggy</p>
-      )}
+    <main className="grid h-full place-content-center justify-items-center gap-6 p-6">
+      <Logo />
+      {problem ? <Problem text={problem} onRetry={() => void refresh()} /> : <p className="text-muted animate-pulse">Opening Twiggy</p>}
     </main>
   );
 }
