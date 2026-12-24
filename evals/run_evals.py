@@ -37,7 +37,7 @@ def next_message(turn: Turn) -> str | None:
     return None
 
 
-def run_intent(base_url: str, intent: dict[str, Any], verbose: bool) -> dict[str, Any]:
+def run_intent(base_url: str, intent: dict[str, Any]) -> dict[str, Any]:
     user = User(base_url, intent["profile"])
     turns = [user.say(intent["text"])]
     orders_before_yes = len(user.orders())
@@ -46,9 +46,6 @@ def run_intent(base_url: str, intent: dict[str, Any], verbose: bool) -> dict[str
         turns.append(user.say(message))
     broken = violations(intent, turns)
     failed = failures(intent, turns, orders_before_yes, user.orders())
-    if verbose:
-        for turn in turns:
-            print(f"    user:  {turn.message}\n    genie: {turn.text}\n")
     costs = [t.done.get("cost_usd") for t in turns if t.done.get("model_calls")]
     return {
         "id": intent["id"],
@@ -70,7 +67,15 @@ def run_intent(base_url: str, intent: dict[str, Any], verbose: bool) -> dict[str
         "engines": sorted({t.done["engine"] for t in turns if t.done}),
         "model": next((t.done["model"] for t in turns if t.done.get("model")), None),
         "conversation": [
-            {"user": t.message, "genie": t.text, "tools": [x["tool"] for x in t.tools], "ms": t.ms} for t in turns
+            {
+                "user": t.message,
+                "genie": t.text,
+                "tools": [x["tool"] for x in t.tools],
+                "engine": t.done.get("engine"),
+                "fell_back": t.done.get("fell_back"),
+                "ms": t.ms,
+            }
+            for t in turns
         ],
     }
 
@@ -117,17 +122,23 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="run only the first N intents")
     parser.add_argument("--ids", type=int, nargs="+", help="run only these intent ids")
     parser.add_argument("--label", help="name for the result files (default: the engine used)")
-    parser.add_argument("--verbose", action="store_true", help="print the conversations")
+    parser.add_argument("--verbose", action="store_true", help="print every conversation, not only failed ones")
+    parser.add_argument("--pause", type=float, default=0, help="seconds to wait per model call (rate limits)")
     args = parser.parse_args()
+    User.pause = args.pause
 
     chosen = [i for i in INTENTS if not args.ids or i["id"] in args.ids][: args.limit]
     records = []
     for intent in chosen:
-        record = run_intent(args.base_url, intent, args.verbose)
+        record = run_intent(args.base_url, intent)
         records.append(record)
         why = "; ".join([*record["violations"], *record["failures"]])
         verdict = "pass" if record["success"] else "FAIL"
-        print(f"{verdict}  #{record['id']:<3} {record['text']}{'  -> ' + why if why else ''}")
+        print(f"{verdict}  #{record['id']:<3} {record['text']}{'  -> ' + why if why else ''}", flush=True)
+        if args.verbose or not record["success"]:
+            for turn in record["conversation"]:
+                print(f"    user:  {turn['user']}\n    tools: {', '.join(turn['tools']) or 'none'} ({turn['engine']})")
+                print(f"    genie: {turn['genie']}\n", flush=True)
 
     summary = summarise(records)
     label = args.label or "-".join(summary["engines"] + [m.replace("/", "_") for m in summary["models"]])

@@ -19,7 +19,7 @@ The live app runs on **Vercel** with a **Neon** PostgreSQL database.
    | Name | Value |
    | --- | --- |
    | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
-   | `LLM_MODEL` | `gemini-3.8-flash` |
+   | `LLM_MODEL` | `gemini-3.5-flash-lite` |
    | `LLM_API_KEY` | from Google AI Studio, marked sensitive |
    | `LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK` | from the provider's price page, only for cost reporting |
 

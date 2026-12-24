@@ -228,4 +228,7 @@ async def main(url: str) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-url", default="http://localhost:8000")
-    sys.exit(asyncio.run(main(parser.parse_args().base_url.rstrip("/"))))
+    parser.add_argument("--pause", type=float, default=0, help="seconds to wait per model call (rate limits)")
+    options = parser.parse_args()
+    User.pause = options.pause
+    sys.exit(asyncio.run(main(options.base_url.rstrip("/"))))

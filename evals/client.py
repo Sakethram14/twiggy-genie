@@ -31,6 +31,8 @@ class Turn:
 class User:
     """A fresh evaluation user."""
 
+    pause = 0.0  # seconds to wait per model call, for providers with a per-minute limit
+
     def __init__(self, base_url: str, profile: dict[str, Any], timeout: float = 100):
         self.base_url = base_url.rstrip("/")
         self.http = httpx2.Client(base_url=self.base_url, timeout=timeout)
@@ -57,6 +59,7 @@ class User:
                 elif line.startswith("data: "):
                     self._collect(turn, name, json.loads(line[6:]))
         turn.ms = round((time.perf_counter() - started) * 1000)
+        time.sleep(self.pause * turn.done.get("model_calls", 0))  # after the clock has stopped
         return turn
 
     def _collect(self, turn: Turn, name: str, data: dict[str, Any]) -> None:

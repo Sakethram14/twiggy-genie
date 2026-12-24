@@ -159,7 +159,7 @@ class Turn:
         context = json.dumps(self._context(), ensure_ascii=False)
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": f"{SYSTEM_PROMPT}\nCurrent context (JSON): {context}"},
-            *({"role": m["role"], "content": m["text"]} for m in self.history[-HISTORY_MESSAGES:]),
+            *({"role": m["role"], "content": self._hide_address(m["text"])} for m in self.history[-HISTORY_MESSAGES:]),
             {"role": "user", "content": self.message},
         ]
         reply = ""
@@ -206,9 +206,13 @@ class Turn:
         await self._match_options_to(reply, box)
         return reply.strip()
 
+    def _hide_address(self, text: str) -> str:
+        """The provider never needs the street address. Earlier replies may quote it."""
+        return text.replace(self.profile.address, "the saved address") if self.profile.address else text
+
     def _context(self) -> dict[str, Any]:
         return {
-            "profile": self.profile.model_dump(include={"city", "diet", "allergens", "budget", "address"}),
+            "profile": self.profile.model_dump(include={"city", "diet", "allergens", "budget"}),
             "limits_stated_in_chat": self.state.limits(),
             "last_shown": [o.model_dump(exclude={"restaurant_id"}) for o in self.state.shown],
             "preview_waiting_for_yes": self.state.pending is not None,
@@ -252,8 +256,8 @@ class Turn:
 
 
 def for_model(tool: str, result: ToolResult) -> str:
-    """Tool output for the model: only the fields it needs, no confirmation id, bounded in size."""
-    data = result.data
+    """Tool output for the model: only the fields it needs, no confirmation id or address, bounded in size."""
+    data = {k: v for k, v in result.data.items() if k != "delivery_address"}
     if result.ok and tool == "get_menu":
         fields = ("id", "name", "price", "spice_level", "rating", "eta_minutes", "allergens", "veg_type")
         data = {

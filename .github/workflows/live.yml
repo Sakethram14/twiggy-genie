@@ -29,11 +29,11 @@ jobs:
         run: python scripts/smoke_live.py --base-url "$URL"
       - name: Hostile tasks (15)
         if: "!cancelled()"
-        run: python -m evals.adversarial --base-url "$URL"
+        run: python -m evals.adversarial --base-url "$URL" --pause 5  # the free model tier allows 15 calls a minute
       - name: Official intents (40)
         if: "!cancelled() && inputs.evals"
         run: |
-          python -m evals.run_evals --base-url "$URL" --label live || result=$?
+          python -m evals.run_evals --base-url "$URL" --label live --pause 5 || result=$?
           cat evals/results/live.md | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${result:-0}
       - uses: actions/upload-artifact@v4

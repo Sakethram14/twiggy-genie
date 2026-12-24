@@ -106,17 +106,19 @@ async def _stream(
         httpx2.AsyncClient(timeout=settings.llm_timeout_s) as http,
         http.stream("POST", url, json=body, headers=headers) as response,
     ):
-        if response.status_code == 429 or response.status_code >= 500:
-            raise _Retryable(f"provider answered {response.status_code}")
         if response.status_code != 200:
-            detail = (await response.aread()).decode(errors="replace")[:300]
-            raise ProviderError(f"provider answered {response.status_code}: {detail}")
+            detail = (await response.aread()).decode(errors="replace")[:600]  # says which limit was hit, for example
+            retryable = response.status_code == 429 or response.status_code >= 500
+            raise (_Retryable if retryable else ProviderError)(f"provider answered {response.status_code}: {detail}")
         async for line in response.aiter_lines():
             if not line.startswith("data:") or line.strip() == "data: [DONE]":
                 continue
             chunk = json.loads(line[5:])
             if usage := chunk.get("usage"):
-                result.input_tokens, result.output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
+                result.input_tokens = usage["prompt_tokens"]
+                # Thinking tokens are billed as output. Gemini counts them only in the total.
+                all_but_input = (usage.get("total_tokens") or 0) - usage["prompt_tokens"]
+                result.output_tokens = max(usage.get("completion_tokens") or 0, all_but_input)
             if not chunk.get("choices"):
                 continue
             delta = chunk["choices"][0].get("delta") or {}

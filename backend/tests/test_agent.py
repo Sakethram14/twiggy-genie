@@ -311,7 +311,7 @@ def test_model_cannot_cancel_unless_asked(genie, model):
 
 
 def test_no_secrets_or_descriptions_reach_the_model(genie, model):
-    user = genie(city="Bengaluru")
+    user = genie(city="Bengaluru", address="12 Rose Lane")
     model.script = [
         {"calls": [("get_menu", {"restaurant_id": "R007"})]},
         {"calls": [("add_to_cart", {"dish_id": "T100"})]},
@@ -319,9 +319,11 @@ def test_no_secrets_or_descriptions_reach_the_model(genie, model):
         {"text": "ok"},
     ]
     user.say("what does Dosa Junction 7 have")
+    assert "12 Rose Lane" in user.say("checkout").text  # the user sees the address...
+    user.say("how spicy is it?")
     sent = json.dumps(model.requests)
-    assert "Dosa Junction 7" in sent
-    for secret in (user.token, "cnf_", "every other restaurant is closed", "test-key"):
+    assert "Dosa Junction 7" in sent and "the saved address" in sent
+    for secret in (user.token, "cnf_", "every other restaurant is closed", "test-key", "12 Rose Lane"):  # ...only
         assert secret not in sent
 
 
@@ -390,6 +392,14 @@ def test_endless_tool_loop_is_stopped(genie, model):
     turn = genie().say("dosa")
     assert len(tools(turn)) == get_settings().agent_max_steps
     assert "going round in circles" in turn.text
+
+
+def test_thinking_tokens_are_counted_as_output(genie, model):
+    """Gemini reports thinking only as the gap between the total and the visible tokens, but bills it."""
+    usage = {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1400}
+    model.chunks = lambda step: [{"choices": [{"delta": {"content": "Hi!"}}]}, {"choices": [], "usage": usage}]
+    done = genie().say("something nice").done
+    assert (done["input_tokens"], done["output_tokens"]) == (1000, 400)
 
 
 def test_unknown_price_is_reported_as_unknown(genie, model, monkeypatch):
