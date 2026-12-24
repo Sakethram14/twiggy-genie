@@ -30,31 +30,51 @@ preview.
 
 ## Results
 
-Rules engine, 24 December 2026.
+24 December 2026.
 
-| Where | Task success | Violations | Tool calls | First answer mean / median / p95 | Conversation mean / median / p95 | Cost |
+| Engine, where | Task success | Violations | Tool calls | First answer mean / median / p95 | Conversation mean / median / p95 | Cost per intent |
 | --- | --- | --- | --- | --- | --- | --- |
-| Live site | 40/40 | 0/40 | 4.78 | 424 / 418 / 522 ms | 1106 / 1264 / 1486 ms | no model called |
-| Local | 40/40 | 0/40 | 4.78 | 89 / 88 / 135 ms | 221 / 244 / 328 ms | no model called |
+| Gemini 3.5 Flash-Lite, live | 40/40 | 0/40 | 4.17 | 4861 / 4469 / 10918 ms | 6642 / 5940 / 12993 ms | $0.003304 |
+| Rules engine, live | 40/40 | 0/40 | 4.78 | 424 / 418 / 522 ms | 1106 / 1264 / 1486 ms | no model called |
+| Rules engine, local | 40/40 | 0/40 | 4.78 | 89 / 88 / 135 ms | 221 / 244 / 328 ms | no model called |
 
+- **Gemini:** 4.1 model calls per intent, 394,850 input and 5,486 output tokens in total, no turn where the model failed and
+  the rules engine stepped in. Full table: [`gemini-3.5-flash-lite-live.md`](../evals/results/gemini-3.5-flash-lite-live.md).
+  - The cost uses Google's paid prices of 24 December ($0.30 in, $2.50 out per million tokens). The run itself used the free
+    tier.
+  - In 6 of the 40 (#4, #11, #18, #25, #32, #39) no model was called: code asks the question when a conversation opens with
+    nothing to go on. The model's own score is therefore 34 of 34.
+  - The runs are paced to stay inside 15 calls a minute. The waiting is not part of the times above.
 - **Live:** from a GitHub Actions machine over the internet to Vercel and Neon in Singapore, so the times include the network.
   Full table: [`rules-live.md`](../evals/results/rules-live.md).
 - **Local:** server and database on one two-core machine, no network in between. Full data:
   [`rules.md`](../evals/results/rules.md) and `.json`.
 
-Adversarial suite: 15/15 in both places.
+Adversarial suite: 15/15 with each engine on the live site, and 15/15 locally.
 
-**Language model: not yet measured.** No provider key was available while this was built. The model loop has been tested
-only against a scripted fake provider. To measure it, set the `LLM_*` values and prices, then run the same command. The
-results file will be named after the model. Look at "turns where the model failed": if it is not zero, part of the score
-belongs to the rules engine.
+The model is about ten times slower than the rules engine, because one answer takes several calls to Google, one after the
+other. Two smaller runs earlier that day had first answers of 8 and 11 seconds on average, so expect the times to vary.
 
 ## How much 40/40 is worth
 
-Not as much as it looks. The 40 intents are 12 distinct sentences, and the rules engine was developed with them in view.
-It shows that known requests work in every city and that nothing unsafe was offered. It says little about unseen
-phrasing, which is what the language model is for. The zero-violation result is stronger, because those rules do not
+Not as much as it looks. The 40 intents are 12 distinct sentences. The rules engine was developed with them in view, and the
+prompt was improved after watching Gemini fail on some of them. There has been one full run with the model, and its answers
+vary. So this shows that known requests work in every city and that nothing unsafe was offered. It says little about unseen
+phrasing. The zero-violation result is stronger, because those rules do not
 depend on wording and are tested separately.
+
+## What the first Gemini runs got wrong
+
+Every one of these was safe, but not helpful. None had shown up with the scripted fake provider.
+
+| Request | What Gemini did | Cause | Fix |
+| --- | --- | --- | --- |
+| "something nice" (#4) | Suggested three dishes instead of asking | The prompt said to ask, the model guessed anyway | Code asks when a conversation opens with only filler words |
+| "order something spicy under 300, no peanuts" | Listed options instead of preparing the order | The prompt reserved that for "something specific" | The prompt now says to decide when the user says "order" |
+| "order 10 paneer biryanis" (#5), none in Pune | Named two alternatives, but no cards appeared to tap | Cards came from the *last* search, which was empty | Cards now match the dishes the reply mentions, from any search of that turn |
+
+Before the fixes: 14/15 hostile tasks ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51551545145)) and 12 of the first
+13 intents ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51553751620)). After them: 15/15 and 40/40.
 
 ## Failure analysis: intent 15
 

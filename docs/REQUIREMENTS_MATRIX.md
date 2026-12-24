@@ -48,12 +48,12 @@ Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run ev
 
 | Requirement | Code | Positive test | Negative test | Status |
 | --- | --- | --- | --- | --- |
-| Uses the same MCP tools | `agent/tools.py` | `test_model_uses_tools_and_code_places_the_order` | | TESTED LOCALLY |
+| Uses the same MCP tools | `agent/tools.py` | `test_model_uses_tools_and_code_places_the_order` | | VERIFIED LIVE |
 | Multi-turn edits | `agent/rules.py`, `agent/state.py` | `test_multi_turn_edits` | `test_vague_requests_get_a_question` | VERIFIED LIVE |
-| Clarifying questions | `agent/rules.py`, prompt in `genie.py` | `test_vague_requests_get_a_question` | | VERIFIED LIVE |
+| Clarifying questions | `agent/rules.py`, `agent/genie.py` | `test_vague_requests_get_a_question` | `test_an_empty_opening_gets_a_question_without_a_model` | VERIFIED LIVE |
 | Explicit confirmation | `agent/understand.py`, `agent/genie.py` | `test_order_needs_a_preview_and_a_yes`, `test_clear_yes` | `test_not_a_yes`, `test_yes_with_conditions_is_not_consent` | VERIFIED LIVE |
 | Streaming, tool trace, live cart | `api/chat.py`, `frontend/` | driven in a browser | `test_disconnecting_mid_answer_loses_nothing_and_locks_nothing` | TESTED LOCALLY |
-| Language model tool calling | `agent/llm.py` | `test_gemini_style_streaming_is_supported` (fake provider) | `test_provider_failure_falls_back_to_rules` | **IMPLEMENTED**, never run with a real provider |
+| Language model tool calling | `agent/llm.py` | `test_gemini_style_streaming_is_supported` | `test_provider_failure_falls_back_to_rules` | VERIFIED LIVE with Gemini 3.5 Flash-Lite |
 
 ## M5 Guardrails
 
@@ -71,8 +71,8 @@ Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run ev
 | Requirement | Where | Evidence | Status |
 | --- | --- | --- | --- |
 | At least 25 official intents end to end | `evals/run_evals.py` | 40 of 40 run, `evals/results/` | VERIFIED LIVE |
-| Success, violations, tool calls, latency, cost | `evals/metrics.py` | `docs/EVALUATION_REPORT.md` | VERIFIED LIVE (rules engine) |
-| The same with a language model | same command | | **BLOCKED**: needs a provider key |
+| Success, violations, tool calls, latency, cost | `evals/metrics.py` | `docs/EVALUATION_REPORT.md` | VERIFIED LIVE |
+| The same with a language model | same command | `evals/results/gemini-3.5-flash-lite-live.md` | VERIFIED LIVE |
 | A real failure analysis | `docs/EVALUATION_REPORT.md` | intent 15, before and after | TESTED LOCALLY |
 
 ## Submission

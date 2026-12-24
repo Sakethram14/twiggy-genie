@@ -76,7 +76,8 @@ For frontend work, run `npm run dev` in `frontend/` as well. It forwards API cal
 The dataset is loaded on every start by `python -m app.seed`. It upserts by the original ids, so repeating it is safe.
 
 **Language model.** Genie works with any OpenAI-compatible endpoint that supports tool calling. Set `LLM_BASE_URL`,
-`LLM_API_KEY` and `LLM_MODEL`. `.env.example` is filled in for Gemini. Leave them empty to use the rules engine.
+`LLM_API_KEY` and `LLM_MODEL`. `.env.example` is filled in for Gemini. Leave them empty to use the rules engine. The live site
+uses Gemini's free tier, so Google may use those messages to improve its products; the saved address is never sent.
 
 ## Connect another assistant over MCP
 
@@ -143,19 +144,19 @@ python -m evals.adversarial --base-url http://localhost:8000    # 15 hostile tas
 python scripts/smoke_live.py --base-url http://localhost:8000   # 22 deployment checks
 ```
 
-Rules engine, all 40 official intents, 24 December 2026:
+All 40 official intents on the **live site**, over the internet, 24 December 2026:
 
-| Where | Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost |
+| Engine | Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost per intent |
 | --- | --- | --- | --- | --- | --- |
-| **Live site**, over the internet | 40/40 | 0/40 | 4.78 | 418 / 522 ms | no model called |
-| Local server and database | 40/40 | 0/40 | 4.78 | 88 / 135 ms | no model called |
+| **Gemini 3.5 Flash-Lite** ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51557835509)) | 40/40 | 0/40 | 4.17 | 4.5 / 10.9 s | $0.0033 at paid prices |
+| Rules engine ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)) | 40/40 | 0/40 | 4.78 | 0.4 / 0.5 s | no model called |
 
-The live site also passes the 15 hostile tasks and the 22 deployment checks ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)). They run again after every
+Both engines also pass the 15 hostile tasks and the 22 deployment checks there. The deployment checks run again after every
 deployment.
 
-No language model has been measured yet. The 40 intents are only 12 distinct
-sentences and the rules engine was developed against them, so read 40/40 as "the known cases work", not as a general
-success rate. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+The first Gemini runs were not perfect: three problems showed up and were fixed, and the full run above came after that.
+The 40 intents are only 12 distinct sentences, both engines were tuned with them in view, and this is one full run of a
+model whose answers vary. So read 40/40 as "the known cases work", not as a general success rate. Method, definitions and failure analysis: [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
 
 ## Example conversation
 

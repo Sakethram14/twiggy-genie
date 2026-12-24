@@ -5,6 +5,7 @@ python -m evals.run_evals                        # all 40 official intents again
 python -m evals.run_evals --limit 25
 python -m evals.run_evals --ids 15 --verbose     # debug one, with the conversation
 python -m evals.run_evals --base-url https://...  # a deployment
+python -m evals.run_evals --pause 5              # wait 5 s per model call, for free tiers with a per-minute limit
 python -m evals.adversarial                      # 15 hostile tasks
 ```
 

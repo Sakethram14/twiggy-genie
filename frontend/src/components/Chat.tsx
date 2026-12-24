@@ -98,6 +98,10 @@ function Start({ onSay, city }: { onSay: (text: string) => void; city: string })
           </li>
         ))}
       </ul>
+      <p className="text-muted mt-8 max-w-lg text-sm">
+        Genie may pass your messages, city, diet, allergies and budget to Google’s Gemini, which can use them to improve
+        its products. Your saved address is not sent.
+      </p>
     </div>
   );
 }

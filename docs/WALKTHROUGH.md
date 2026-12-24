@@ -14,7 +14,7 @@ understand, not lines to memorise. If you would have decided differently, say so
 | 4 | `services/orders.py` | 100 | How a simulator works without a worker |
 | 5 | `mcp_server.py` | 250 | What a tool is and where the user comes from |
 | 6 | `agent/understand.py`, `agent/state.py` | 350 | How a yes is recognised, how "make it two" resolves |
-| 7 | `agent/tools.py`, `agent/genie.py`, `agent/llm.py` | 590 | What the model may do and what happens when it misbehaves |
+| 7 | `agent/tools.py`, `agent/genie.py`, `agent/llm.py` | 620 | What the model may do and what happens when it misbehaves |
 | 8 | `services/catalog.py`, `agent/rules.py` | 530 | Search, and the engine without a model |
 | 9 | `tests/test_checkout.py`, `tests/test_agent.py`, `evals/checks.py` | 700 | What is proven, and what is not |
 
@@ -92,7 +92,11 @@ Run: `python -m evals.run_evals --ids 15 --verbose`
 - **Why are the checks not reusing `check_dish`?** A bug there would then hide itself.
 - **Is 40/40 impressive?** Say honestly what it means: 12 distinct sentences, known in advance.
 - **What was your failure?** Intent 15, the chicken roll.
-- **What did the model score, and at what cost?** *You must run this yourself. Know the numbers and one failure.*
+- **What did the model score, and at what cost?** Gemini 3.5 Flash-Lite: 40/40, no violations, 4.5 s median for the first
+  answer, $0.0033 per intent at paid prices. Add that 6 of the 40 never reach the model, and that it was one run.
+- **What did the model get wrong at first?** It guessed at "something nice". See "What the first Gemini runs got wrong" in
+  EVALUATION_REPORT.md, and be able to tell one of the three stories.
+- **Why this model?** The free tier allows about 500 calls a day. The larger Flash models are reported to allow only 20.
 
 ## 6. Design and deployment
 

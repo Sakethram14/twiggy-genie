@@ -1,7 +1,6 @@
 # Known limitations
 
 **Not yet done**
-- The language model path has never run against a real provider, only against a scripted fake one.
 - The Docker image has not been built. Its steps were run by hand in a clean directory, as a non-root user.
 
 **Food safety**
@@ -11,6 +10,14 @@
 
 **Consent**
 - With a third-party assistant, the server can force the preview and the second step but cannot prove a person agreed.
+
+**Language model**
+- Answers take several seconds: 4.5 at the median and 11 at p95 in the full run.
+- The live site uses Gemini's free tier. It is reported to allow about 500 calls a day and 15 a minute, roughly 100 orders a
+  day. Beyond that the rules engine answers, and the app says so.
+- On that tier Google may use what it receives to improve its products. Genie sends messages, city, diet, allergies and
+  budget. It never sends the saved address, a token or a confirmation id. The chat screen says this.
+- The model may answer the same request differently next time. The limits, the preview and the yes do not depend on it.
 
 **Rules engine**
 - One dish per request: "two idlis and a dosa" needs the model.

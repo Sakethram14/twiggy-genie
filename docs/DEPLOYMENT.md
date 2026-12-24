@@ -23,7 +23,8 @@ The live app runs on **Vercel** with a **Neon** PostgreSQL database.
    | `LLM_API_KEY` | from Google AI Studio, marked sensitive |
    | `LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK` | from the provider's price page, only for cost reporting |
 
-4. **Deployments → Redeploy**, so the new values are used and the database is filled.
+4. **Deployments → Redeploy**, so the new values are used and the database is filled. Any later change to a variable also needs a
+   new deployment.
 
 Use the project's production domain (`...vercel.app` without a random part). Other deployment addresses can ask visitors to
 log in to Vercel.
@@ -37,8 +38,9 @@ python -m evals.adversarial --base-url $URL        # 15 attacks
 python -m evals.run_evals --base-url $URL          # 40 intents; writes evals/results/
 ```
 
-GitHub Actions runs the first two after every production deployment (`.github/workflows/live.yml`). Start it by hand with
-"evals" ticked to include the third.
+GitHub Actions runs the first after every production deployment (`.github/workflows/live.yml`). Start it by hand from the
+Actions tab to run all three; that uses about 220 of the day's free model calls. Add `--pause 5` to the last two when a model
+with a per-minute limit is configured.
 
 `smoke_live.py` prints which engine answered. If it says `rules` although a key is set, look for `llm_failed` in the Vercel
 logs: it contains the provider's own message.
@@ -49,8 +51,11 @@ logs: it contains the provider's own message.
   live tracking ends after 210.
 - **Neon Free:** [100 compute-hours a month](https://neon.com/docs/introduction/plans), sleeping after 5 idle minutes. Do not point
   an uptime monitor at `/readyz`: it queries the database and would keep it awake all month. `/healthz` does not.
-- **Gemini:** your project's limits are shown in AI Studio. A turn takes two to five model calls. When the quota is used up, the
-  rules engine answers and the app says so.
+- **Gemini:** your project's limits are shown in AI Studio, and Google no longer publishes them.
+  [Measured by others](https://aiplug.work/en/blog/gemini-free-tier-limits): about 500 requests a day and 15 a minute for Flash-Lite, but only 20 a day for the
+  larger Flash models, which is why the site uses Flash-Lite. An order takes about five model calls. When the quota is used
+  up, the rules engine answers and the app says so. The quota resets at midnight Pacific time (1:30 PM in India in winter).
+- The note under the chat's starter buttons names Gemini. Change it if you switch provider.
 
 ## Anywhere else
 

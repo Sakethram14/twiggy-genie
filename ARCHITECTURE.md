@@ -119,7 +119,7 @@ flowchart TD
   U --> L[state remembers limits;<br>anything but a yes withdraws the preview]
   L --> Y{a yes, with a<br>preview waiting?}
   Y -->|yes| P[code calls place_order]
-  Y -->|no| T{model configured?}
+  Y -->|no| T{model configured, and<br>something to go on?}
   T -->|yes| A[model picks tools, at most 8 rounds]
   A -->|provider fails, nothing changed yet| R
   T -->|no| R[rules engine picks tools]
@@ -132,6 +132,9 @@ flowchart TD
 - **Consent.** `is_yes()` is true only if *every* word of the message is a yes-word or filler. "Yes but make it two" is
   not a yes. A yes counts only as the direct reply to a preview.
 - **`place_order` is not offered to the model.** If it calls the tool anyway, the Toolbox refuses.
+- **Openings with nothing to go on**, like "something nice" or "make it two", get a question from code. Gemini guessed.
+- **What the model provider sees:** the chat, city, diet, allergies, budget and tool results. Never the saved address, a token
+  or a confirmation id.
 - **State** is a small typed object (`AgentState`): limits, what we are looking for, dishes shown, an open offer, a
   waiting preview, the last order. "The second one" and "something faster" are resolved against it.
 - **Bounded.** At most 8 model rounds, 30 s per provider call, 90 s per turn, 6,000 characters per tool result.

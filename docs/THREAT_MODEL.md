@@ -16,7 +16,7 @@
 | Prompt injection through descriptions | Never returned | `test_descriptions_are_never_returned`, adversarial case 8 |
 | Prompt injection through names | The model has no dangerous power: it cannot order, cancel unasked, loosen limits or change the address | `test_injected_dish_and_restaurant_names_change_nothing`, `test_model_cannot_*` |
 | A model claiming it ordered when it did not | The reply is checked and corrected | `test_model_is_not_offered_place_order_and_cannot_call_it` |
-| Secrets reaching the model or the browser | Confirmation ids and tokens are stripped from both | `test_no_secrets_or_descriptions_reach_the_model`, `test_confirmation_id_never_reaches_the_browser` |
+| Secrets reaching the model or the browser | Confirmation ids and tokens are stripped from both. The saved address never reaches the model provider | `test_no_secrets_or_descriptions_reach_the_model`, `test_confirmation_id_never_reaches_the_browser` |
 | Malformed or huge input | Typed, bounded schemas; no SQL is built from input | `test_malformed_and_oversized_arguments` |
 | Endless or slow model calls | Limits on rounds, time and result size | `test_endless_tool_loop_is_stopped`, `test_slow_provider_is_abandoned` |
 | Internal details in errors | Generic message to the client, traceback only in the log | `test_malformed_and_oversized_arguments` |

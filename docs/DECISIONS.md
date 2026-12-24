@@ -14,8 +14,8 @@ requests to the `/mcp` application in the same process. Same protocol, same auth
 Cost: unusual phrasings ("sounds good") are not accepted, and Genie asks again. That is the safe direction to be wrong.
 
 **4. A rules engine beside the model.** It keeps the product working when a free-tier quota runs out, needs no key in
-tests, and gives the evals a baseline. Cost: about 330 lines, and it understands far less than a model. The app always
-shows which one answered.
+tests, and gives the evals a baseline. It also answers openings like "something nice", where Gemini guessed. Cost: about 330
+lines, and it understands far less than a model. The app always shows which one answered.
 
 **5. No agent framework.** The loop is about 60 lines. Everything interesting here is in the policy around it, which a
 framework would hide.
