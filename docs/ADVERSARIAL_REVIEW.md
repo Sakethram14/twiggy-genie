@@ -21,6 +21,8 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 | 13 | Medium | After "make it two" went over budget, "ok, up to 700" replaced the dish instead of accepting the cart. | A new limit always started a new search. | The cart is checked against the new limit first. `test_a_higher_budget_rescues_the_same_cart` |
 | 14 | Medium | Without a model, "how much is it?" got "There is no much on Twiggy", and "one more" set the quantity to one. | Unknown words were taken for dishes. | Only when the user asks for something. `test_everyday_phrases`, `test_one_more_adds_one` |
 | 15 | Low | Reloading the page lost dish cards and the waiting preview; an expired session showed errors forever; link previews got a 405. | The chat saved text only, 401 was not handled mid-session, HEAD was not allowed. | `test_a_reload_restores_the_cards`, `test_app_addresses_survive_a_reload`, checked in a browser |
+| 16 | Medium | On the live Explore page the whole app could be scrolled off the screen. | Labels hidden for screen readers sat outside the scrolling area and stretched the document to 5,000 pixels. Found on the live site by a second scrollbar. | The scrolling areas now contain them. Checked in a browser on every page |
+| 17 | Low | The app said "Good morning" next to evening snacks. | The greeting used the browser's clock, the suggestions Indian time. | One clock for both, `lib/time.ts` |
 
 ## Attacks that failed
 
@@ -43,7 +45,7 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 
 ## In the browser
 
-24 scripted checks in Chromium, among them: double-clicking yes places one order, changing the cart withdraws the yes, going
+24 scripted checks in Chromium against a local server. They were run by hand and the script is not in the repository. Among them: double-clicking yes places one order, changing the cart withdraws the yes, going
 offline and coming back, a session that expires mid-chat, a dish from another restaurant, a spoken yes, no sideways scrolling
 from 320 to 1920 pixels, and no WCAG A or AA violation found by axe on any page.
 

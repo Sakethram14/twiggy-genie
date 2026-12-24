@@ -2,6 +2,7 @@ import { Bike, Check, ChefHat, ClipboardCheck, House, ReceiptText, X } from "luc
 import { useState } from "react";
 import { errorText, rupees } from "../lib/api";
 import { useTwiggy } from "../lib/app";
+import { clock } from "../lib/time";
 import type { Order, OrderStatus } from "../lib/types";
 
 const STAGES: { status: OrderStatus; name: string; now: string; Icon: typeof Check }[] = [
@@ -13,8 +14,6 @@ const STAGES: { status: OrderStatus; name: string; now: string; Icon: typeof Che
 ];
 export const statusName = (status: OrderStatus) =>
   status === "CANCELLED" ? "Cancelled" : (STAGES.find((s) => s.status === status)?.name ?? status);
-
-const clock = (at: string) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
 /** One order on its way, live. */
 export function OrderTracker({ order }: { order: Order }) {

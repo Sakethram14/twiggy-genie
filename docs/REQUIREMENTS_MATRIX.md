@@ -4,7 +4,8 @@ Checked line by line against the official brief on 24 December 2026.
 
 Statuses: IMPLEMENTED, TESTED LOCALLY, VERIFIED LIVE, BLOCKED. Everything is deployed. VERIFIED LIVE means that
 `scripts/smoke_live.py` or `evals/adversarial.py` checked the main behaviour on the public site; [the first run](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)
-was on 24 December 2026. Those rows are tested locally too, including the edge cases in the negative tests.
+was on 24 December 2026. In the "Good to have and bonus" table it means tried by hand in a browser on the public site. Those rows
+are tested locally too, including the edge cases in the negative tests.
 
 Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run everything with `scripts/verify.sh`.
 
@@ -70,12 +71,12 @@ Tests are in `backend/tests/`. Run one with `python -m pytest -k <name>`; run ev
 
 | Requirement | Code | Test | Status |
 | --- | --- | --- | --- |
-| G1 Streaming replies, readable tool trace | `api/chat.py`, `components/Steps.tsx` | `test_a_reload_restores_the_cards` | TESTED LOCALLY |
+| G1 Streaming replies, readable tool trace | `api/chat.py`, `components/Steps.tsx` | `test_a_reload_restores_the_cards` | VERIFIED LIVE |
 | G2 Memory from past orders ("my usual") | `services/taste.py`, `agent/rules.py` | `test_my_usual_is_what_was_ordered_twice` | TESTED LOCALLY |
-| G3 Live tracking pushed into the chat | `api/commerce.py`, `lib/useOrders.ts` | browser check | TESTED LOCALLY |
+| G3 Live tracking pushed into the chat | `api/commerce.py`, `lib/useOrders.ts` | browser check | VERIFIED LIVE |
 | Voice ordering, in and out | `lib/useVoice.ts` | browser check with a simulated speech engine, `test_amounts_said_aloud` | TESTED LOCALLY |
-| Hinglish | `agent/understand.py` | `test_amounts_said_aloud`, `test_two_in_hinglish_changes_the_quantity_and_orders_nothing` | TESTED LOCALLY |
-| Suggestions by time of day | `meals.py`, `services/home.py` | `test_home_suits_the_time_of_day_and_the_profile` | TESTED LOCALLY |
+| Hinglish | `agent/understand.py` | `test_amounts_said_aloud`, `test_two_in_hinglish_changes_the_quantity_and_orders_nothing` | VERIFIED LIVE |
+| Suggestions by time of day | `meals.py`, `services/home.py` | `test_home_suits_the_time_of_day_and_the_profile` | VERIFIED LIVE |
 | Group orders | | | left out, see DECISIONS.md 23 |
 
 ## M6 Evals

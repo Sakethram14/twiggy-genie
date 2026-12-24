@@ -3,13 +3,11 @@ import { OrderTracker, statusName } from "../components/OrderTracker";
 import { ApiError, errorText, rupees } from "../lib/api";
 import { useTwiggy } from "../lib/app";
 import { Link, navigate } from "../lib/router";
+import { dayAndTime } from "../lib/time";
 import type { Order } from "../lib/types";
 import { isActive } from "../lib/useOrders";
 import { Empty } from "../ui/states";
 import { Page } from "./Page";
-
-const when = (at: string) =>
-  new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function OrdersPage() {
   const { orders, cart, genie, ask, notify } = useTwiggy();
@@ -62,7 +60,7 @@ export function OrdersPage() {
                   </Link>
                 </h2>
                 <p className="text-muted text-[0.95rem]">
-                  {when(order.placed_at)}, {order.order_id}
+                  {dayAndTime(order.placed_at)}, {order.order_id}
                 </p>
               </div>
               <span

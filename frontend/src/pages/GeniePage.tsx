@@ -7,7 +7,7 @@ import { Steps } from "../components/Steps";
 import { label, rupees, storage } from "../lib/api";
 import { useTwiggy } from "../lib/app";
 import type { DishAt, Home, Limits, Message } from "../lib/types";
-import { goodFor } from "../lib/meals";
+import { goodFor, greeting } from "../lib/time";
 import { useFetch } from "../lib/useFetch";
 import { useVoice } from "../lib/useVoice";
 
@@ -70,7 +70,7 @@ export function GeniePage() {
           </button>
         )}
       </header>
-      <div key={messages.length ? "chat" : "start"} className="min-h-0 flex-1 overflow-y-auto">
+      <div key={messages.length ? "chat" : "start"} className="relative min-h-0 flex-1 overflow-y-auto">
         {loading ? null : messages.length === 0 ? (
           <Start onSay={(text) => sayAnd(text, aloud)} />
         ) : (
@@ -143,14 +143,12 @@ function Composer({ voice, onSend }: { voice: ReturnType<typeof useVoice>; onSen
 function Start({ onSay }: { onSay: (text: string) => void }) {
   const { token, me, genie } = useTwiggy();
   const { data } = useFetch<Home>(token, "/home");
-  const hour = new Date().getHours();
-  const greeting = hour >= 4 && hour < 12 ? "Good morning" : hour < 17 && hour >= 12 ? "Good afternoon" : "Good evening";
   const name = me.email ? `, ${me.name.split(" ")[0]}` : "";
   const order = (dish: DishAt) => onSay(`Order ${dish.name} from ${dish.restaurant} (${dish.id})`);
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <h2 className="text-3xl leading-tight font-bold sm:text-4xl">
-        {greeting}
+        {greeting()}
         {name}. What do you feel like eating?
       </h2>
       <p className="text-muted mt-2 text-lg">Say it your way, in English or Hinglish. Type it or tap the microphone.</p>

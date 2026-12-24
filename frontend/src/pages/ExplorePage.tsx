@@ -5,7 +5,7 @@ import { DishTile, tint } from "../components/DishTile";
 import { rupees } from "../lib/api";
 import { useTwiggy } from "../lib/app";
 import { Link } from "../lib/router";
-import { goodFor } from "../lib/meals";
+import { goodFor } from "../lib/time";
 import type { Home, Restaurant, SearchResult } from "../lib/types";
 import { useFetch } from "../lib/useFetch";
 import { Rating } from "../ui/Marks";

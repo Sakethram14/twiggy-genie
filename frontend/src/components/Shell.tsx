@@ -54,7 +54,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
 
-      <aside aria-label="Cart and live orders" className="border-line hidden content-start gap-4 overflow-y-auto border-l p-5 xl:grid">
+      <aside aria-label="Cart and live orders" className="border-line relative hidden content-start gap-4 overflow-y-auto border-l p-5 xl:grid">
         <CartTicket />
         {orders.active.map((order) => (
           <OrderTracker key={order.order_id} order={order} />
