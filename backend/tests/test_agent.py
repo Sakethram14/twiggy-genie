@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from evals.client import User
 
+from app.agent.genie import mentioned
+from app.agent.state import Option
 from app.config import get_settings
 from app.db import transaction
 from app.models import Conversation, utcnow
@@ -285,6 +287,38 @@ def test_model_is_not_offered_place_order_and_cannot_call_it(genie, model):
     assert blocked["result"]["error"]["code"] == "NEEDS_USER_YES"
     assert user.orders() == []
     assert "nothing has been ordered yet" in turn.text  # the false claim is corrected
+
+
+def test_cards_match_the_dishes_a_reply_mentions():
+    def dish(number, name, restaurant):
+        rest = {"price": 1, "rating": 4, "spice_level": 1, "eta_minutes": 1, "veg_type": "veg", "allergens": []}
+        return Option(dish_id=f"D{number}", name=name, restaurant_id=restaurant, restaurant=restaurant, **rest)
+
+    seen = [
+        dish(1, "Dosa (Regular)", "Spice House 7"),
+        dish(2, "Dosa (Large)", "Spice House 7"),
+        dish(3, "Dosa (Regular)", "Dosa Hub 2"),
+        dish(4, "Pav Bhaji (Special)", "Dosa Hub 2"),
+        dish(5, "Pav Bhaji (Large)", "Royal Cafe 1"),
+    ]
+
+    def ids(reply):
+        return [int(o.dish_id[1:]) for o in mentioned(reply, seen)]
+
+    assert ids("Pav Bhaji or a dosa?") == [4, 1]  # no restaurant named: the best match of each
+    assert ids("Dosa from Dosa Hub 2, or Dosa from Spice House 7") == [3, 1]
+    assert ids("Dosa (Large) from Spice House 7") == [2]
+    assert ids("Nothing fits.") == []
+
+
+def test_alternatives_from_an_earlier_search_get_cards(genie, model):
+    model.script = [
+        {"calls": [("search_restaurants", {"query": "dosa"})]},
+        {"calls": [("search_restaurants", {"query": "pizza"})]},  # finds nothing
+        {"text": "There is no pizza. How about a Masala Dosa?"},
+    ]
+    turn = genie(city="Bengaluru").say("pizza for ten")
+    assert turn.options and "masala dosa" in turn.options[0]["name"].lower()
 
 
 def test_model_cannot_loosen_stated_limits(genie, model):

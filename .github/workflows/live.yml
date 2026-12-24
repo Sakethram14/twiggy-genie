@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ids:
-        description: Official intents to run, for example "1 4 11". Empty means all 40.
+        description: Official intents to run, for example "1 4 11". Empty means all 40, and the hostile tasks too.
         type: string
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
         run: python scripts/smoke_live.py --base-url "$URL"
       # The rest runs only by hand, to leave the model's free daily quota to visitors.
       - name: Hostile tasks (15)
-        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && !inputs.ids"
         run: python -m evals.adversarial --base-url "$URL" --pause 5  # the free model tier allows 15 calls a minute
       - name: Official intents
         if: "!cancelled() && github.event_name == 'workflow_dispatch'"

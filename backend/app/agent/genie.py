@@ -15,7 +15,7 @@ from typing import Any
 
 from app.agent import llm
 from app.agent.rules import RulesEngine
-from app.agent.state import AgentState
+from app.agent.state import AgentState, Option
 from app.agent.tools import Emit, Toolbox, ToolResult, mcp_session
 from app.agent.understand import Understanding, understand
 from app.config import get_settings
@@ -30,14 +30,15 @@ How to work:
 - Find food only with the tools. Never invent a dish, price, rating or delivery time.
 - If the message gives no dish, cuisine, taste, budget or time to go on, call no tool. Ask one short question.
 - If the user asked to order ("order", "get me", "I want", "for two"), decide for them, even if they named only a taste
-  or a limit: search, add the best match to the cart and call preview_order. They can still say no.
+  or a limit: search, then call add_to_cart for the best match and preview_order together in one step. They can still
+  say no.
 - If they are only looking ("what", "show me", or just a kind of food), search and offer up to three options.
 - To change a quantity use add_to_cart with mode "set". To swap a dish, add the new one, then set the old one to 0.
 - After any cart change made on the user's request, call preview_order so they see the new total.
 - You cannot place orders. After a preview, ask only whether to place the order, and nothing else in that message: the
   app places it when the user's next message is a yes.
 - If nothing matches, say which limit ruled dishes out (see `excluded`) and offer the closest safe alternative. Never
-  suggest dropping an allergy or diet. Never quietly ignore a limit.
+  suggest dropping an allergy or diet. Never quietly ignore a limit. Keep any quantity they gave for the alternative.
 - Say "declared allergens" when you talk about allergy safety. You cannot vouch for cross-contamination.
 
 Style: reply in the user's language (English or Hinglish), in one to four short sentences. Use exact dish and restaurant
@@ -225,12 +226,11 @@ class Turn:
 
     async def _match_options_to(self, reply: str, box: Toolbox) -> None:
         """Show cards for the dishes the reply talks about, in the order it mentions them."""
-        if not box.found or self.state.pending:
+        if not box.seen or self.state.pending:
             return
-        text = reply.lower()
-        named = [o for o in box.found if o.name.lower() in text and o.restaurant.lower() in text]
-        self.state.shown = sorted(named, key=lambda o: text.index(o.name.lower()))[:3] or box.found[:3]
-        await self._show_options()
+        self.state.shown = mentioned(reply, box.seen)[:3] or box.found[:3]
+        if self.state.shown:
+            await self._show_options()
 
     # --- output -----------------------------------------------------------------------------
 
@@ -257,6 +257,25 @@ class Turn:
         }
         event("genie_turn", intent=self.said.intent, **summary)
         await self.emit("done", summary)
+
+
+def mentioned(reply: str, seen: list[Option]) -> list[Option]:
+    """The dishes a reply talks about, in its order. It may leave out "(Regular)" or the restaurant."""
+    text = reply.lower()
+
+    def short(option: Option) -> str:
+        return option.name.lower().split(" (")[0]
+
+    here = [o for o in seen if short(o) in text]
+    picked = [o for o in here if o.name.lower() in text and o.restaurant.lower() in text]
+    for o in here:  # "Dosa from Spice House 7"
+        known = any((short(p), p.restaurant) == (short(o), o.restaurant) for p in picked)
+        if o.restaurant.lower() in text and not known:
+            picked.append(o)
+    for o in here:  # just "Dosa": take the best match
+        if not any(short(p) == short(o) for p in picked):
+            picked.append(o)
+    return sorted(picked, key=lambda o: (text.index(short(o)), text.find(o.restaurant.lower())))
 
 
 def for_model(tool: str, result: ToolResult) -> str:

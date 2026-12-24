@@ -77,7 +77,8 @@ class Toolbox:
         self.client, self.state, self.said, self.emit = client, state, said, emit
         self.calls = 0
         self.changed_something = False
-        self.found: list[Option] = []  # dishes seen this turn, best first
+        self.found: list[Option] = []  # dishes from the latest search, best first
+        self.seen: list[Option] = []  # dishes from every search this turn
 
     async def call(self, tool: str, **args: Any) -> ToolResult:
         """Run one MCP tool, or refuse it. The UI sees both."""
@@ -135,6 +136,7 @@ class Toolbox:
         state = self.state
         if tool == "search_restaurants":
             self.found = [option for hit in data["restaurants"] for option in options_from(hit, hit["matching_dishes"])]
+            self.seen += [option for option in self.found if option not in self.seen]
         elif tool == "add_to_cart":
             state.pending = None  # any change makes the earlier preview worthless
             await self.emit("cart", data)
