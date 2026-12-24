@@ -2,7 +2,7 @@
 # Runs after every production deployment, or by hand from the Actions tab.
 name: live
 on:
-  deployment_status:
+  status:  # Vercel reports a finished deployment as a commit status
   workflow_dispatch:
     inputs:
       evals:
@@ -16,7 +16,7 @@ jobs:
   live:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production'))
+      (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'main'))
     runs-on: ubuntu-latest
     env:
       URL: https://twiggy-genie-inky-seven.vercel.app
