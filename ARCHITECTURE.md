@@ -256,6 +256,19 @@ Vercel runs `server.py` as a Python function next to a Neon PostgreSQL database,
 nothing but the database: carts, confirmations, order timelines, the chat lock and the login throttle are all rows. A
 Dockerfile is included for any other host. `/healthz` checks the process, `/readyz` checks the database. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+## Trade-offs
+
+| Choice | What we gain | What it costs |
+| --- | --- | --- |
+| One application, not microservices | One transaction per action, one thing to deploy | Everything scales together |
+| Genie goes through its own MCP server | No private privileges; the tools are proven complete | An extra protocol step per action |
+| Code decides what a yes is, not the model | Consent cannot be talked into existence | "Sounds good" is not accepted, Genie asks again |
+| A rules engine beside the model | Works without a model, and is a baseline for the evals | About 390 more lines, and it understands less |
+| Order timeline written up front | No worker to keep alive | A simulation that cannot react to events |
+| Bearer tokens, no OAuth | Simple, and enough for clients that can set a header | Hosted assistants cannot connect in one click |
+
+All 24 decisions with their reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
+
 ## What would change at real scale
 
 Search filters in Python because a city has 500 dishes; at 50,000 the coarse filters move into SQL and `check_dish`

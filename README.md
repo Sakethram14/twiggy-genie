@@ -35,6 +35,29 @@ it uses those same tools.
 - **Keeps answering without a model.** If the language model is missing or fails, a built-in rules engine takes over,
   and the app says so.
 
+## Test logins
+
+None are needed. Open the live app, type what you feel like eating, and it starts a guest session. Signing up takes a name, an
+email and a password; nothing is sent to the email. For a fresh user with a fixed diet, allergies, city and budget, over the API or
+MCP, use `POST /api/eval/token` ([below](#connect-another-assistant-over-mcp)).
+
+## Feature status
+
+| Requirement | Status |
+| --- | --- |
+| M1 Accounts and profile | Done |
+| M2 Commerce API | Done. The delivery is simulated and runs in about three and a half minutes |
+| M3 MCP server, eight tools | Done |
+| M4 Genie | Done |
+| M5 Guardrails | Done |
+| M6 Evals | Done, results [below](#tests-and-evals) |
+| G1 Streaming and tool trace, G2 memory ("my usual"), G3 live tracking | Done |
+| Bonus: Hinglish, suggestions by time of day | Done, common phrases |
+| Bonus: voice in and out | Done where the browser supports it. Tested with a simulated microphone |
+| Bonus: group orders | Not built, on purpose ([decision 23](docs/DECISIONS.md)) |
+
+Every requirement with its code and tests: [docs/REQUIREMENTS_MATRIX.md](docs/REQUIREMENTS_MATRIX.md).
+
 ## How it is built
 
 One Python application serves the web app, the REST API, the MCP server and the agent. PostgreSQL holds all state, so
@@ -190,6 +213,27 @@ You    yes
 Genie  Done. Order TWG-D06FCC7794 is placed with Sweet Corner 85, about 20 minutes. You can cancel until they start
        cooking.
 ```
+
+## AI usage log
+
+The project was built with **Claude** (Anthropic), directed by Sakethram. Claude is named as co-author in the commits.
+
+| Work | Where AI was used | How the result was checked |
+| --- | --- | --- |
+| Requirements | Sakethram provided a written project directive and the official brief. Claude turned them into a checklist | Line by line against the brief: [REQUIREMENTS_MATRIX.md](docs/REQUIREMENTS_MATRIX.md) |
+| Design | Claude proposed the architecture and wrote down the reasons and costs | [DECISIONS.md](docs/DECISIONS.md) |
+| Code and tests | Claude wrote nearly all of the backend, MCP server, agent, web app and tests | 308 tests, type checks and linting on every push; 16 rules sabotaged on purpose to see the tests fail |
+| Web app | Sakethram asked for a complete redesign on 24 December. Claude rebuilt it | 24 scripted browser checks, and the live site by hand |
+| Evals | Claude wrote the runner, ran it on the live site and read the conversations | Deterministic checks against the raw dataset, no model as a judge |
+| Deployment | Sakethram created and connected the accounts and the model key. Claude configured the rest | 22 checks of the live site after every deployment |
+| Documents | Drafted by Claude | Commands and numbers come from real runs |
+
+**Where the AI was wrong.** It let "do kar do" (make it two) place an order. It called 40/40 done when the evals could not see an
+invented price. It first tried to stop Gemini from replacing dishes with a line in the prompt, which did not work. The full list is in
+[ADVERSARIAL_REVIEW.md](docs/ADVERSARIAL_REVIEW.md).
+
+**Where AI is not trusted while the app runs.** Diet, allergens, budget, prices, what counts as a yes, and placing an order are all
+decided by ordinary code.
 
 ## Limitations and next steps
 
