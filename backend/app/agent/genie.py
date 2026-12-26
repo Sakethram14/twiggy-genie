@@ -12,6 +12,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from string import ascii_letters
 from typing import Any
 
 from app.agent import llm
@@ -37,8 +38,8 @@ How to work:
 - If the user asked to order ("order", "get me", "I want", "for two"), decide for them, even if they named only a taste
   or a limit: search, then call add_to_cart for the best match and preview_order together in one step. They can still
   say no.
-- If they named a dish and it is not available, say so and offer one or two others by name and price. Put a different
-  dish in the cart only after they choose it.
+- If they named a dish and it is not available, say so and offer one or two others. Search for those first, because
+  `dishes_here` has no prices. Put a different dish in the cart only after they choose it.
 - If they are only looking ("what", "show me", or just a kind of food), search and offer up to three options.
 - "My usual": call search_restaurants without a query. `usual_dishes` lists what they keep ordering.
 - `now` in the context is the time in India. Use it when they ask what to eat now, and choose dishes that suit the meal.
@@ -189,7 +190,7 @@ class Turn:
             *({"role": m["role"], "content": self._hide_address(m["text"])} for m in self.history[-HISTORY_MESSAGES:]),
             {"role": "user", "content": self.message},
         ]
-        reply = ""
+        reply, corrected = "", False
 
         async def on_text(text: str) -> None:
             await self.emit("text", {"text": text})
@@ -202,6 +203,16 @@ class Turn:
             else:
                 self.usage.input_tokens += answer.input_tokens
                 self.usage.output_tokens += answer.output_tokens
+            if not answer.tool_calls and (problem := self._problem_with(answer.text, box)):
+                event("llm_corrected", problem=problem, again=corrected)
+                await self.emit("reset_text", {})
+                if corrected:
+                    raise llm.ProviderError(problem)
+                corrected = True
+                await on_text(reply)
+                note = f"(Automatic check, not from the user: {problem} Write the whole answer again.)"
+                messages += [{"role": "assistant", "content": answer.text}, {"role": "user", "content": note}]
+                continue
             reply += answer.text
             if not answer.tool_calls:
                 break
@@ -232,6 +243,16 @@ class Turn:
             reply += correction
         await self._match_options_to(reply, box)
         return reply.strip()
+
+    def _problem_with(self, text: str, box: Toolbox) -> str | None:
+        """What a finished answer must not do. The model gets one chance to correct it."""
+        if cut_off(text):
+            return "The answer stopped in the middle of a sentence."
+        said_numbers = {float(n) for n in re.findall(r"\d+", self.message.replace(",", ""))}
+        limits = {float(v) for v in (self.state.max_total, self.profile.budget) if v}
+        if invented := box.invented_price(text, said_numbers | limits):
+            return f"No tool gave the price in “{invented}”. Search for that dish first, or leave it out."
+        return None
 
     def _hide_address(self, text: str) -> str:
         """The provider never needs the street address. Earlier replies may quote it."""
@@ -283,6 +304,14 @@ class Turn:
         }
         event("genie_turn", intent=self.said.intent, **summary)
         await self.emit("done", summary)
+
+
+def cut_off(text: str) -> bool:
+    """Gemini sometimes ends a stream after a few words ("We don't"). A sentence ends in punctuation; a list may not."""
+    lines = text.strip().splitlines()
+    return (
+        bool(lines) and not re.match(r"\s*(?:\d+[.)]|[-*•])\s", lines[-1]) and lines[-1][-1] in f"{ascii_letters},'’-("
+    )
 
 
 def mentioned(reply: str, seen: list[Option]) -> list[Option]:

@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from evals.client import User
 
-from app.agent.genie import mentioned
+from app.agent.genie import cut_off, mentioned
 from app.agent.state import Option
 from app.config import get_settings
 from app.db import transaction
@@ -387,6 +387,48 @@ def test_the_dish_on_offer_is_the_dish_that_is_added(genie, model, answer):
     assert (item["dish_id"], item["quantity"]) == (offered[0]["dish_id"], 2)
     assert len(model.requests) == asked_before  # code settled it
     assert user.orders() == []
+
+
+def test_a_named_dish_is_not_replaced_without_asking(genie, model):
+    """Regression, seen with Gemini: ten paneer biryanis became ten kadai paneers in the cart."""
+    model.script = [
+        {"calls": [("search_restaurants", {"query": "paneer biryani"}), ("search_restaurants", {"query": "paneer"})]},
+        {"calls": [("add_to_cart", {"dish_id": "D0001", "quantity": 10})]},
+        {"text": "There is no paneer biryani. Would you like something else?"},
+    ]
+    user = genie(city="Pune", diet="veg")
+    turn = user.say("order 10 paneer biryanis for the office")
+    assert turn.tools[-1]["result"]["error"]["code"] == "NOT_WHAT_THEY_NAMED"
+    assert user.cart()["items"] == [] and turn.preview is None
+
+
+def test_an_invented_price_never_stays(genie, model):
+    """Regression, seen with Gemini: it priced dishes it knew only by name."""
+    model.script = [
+        {"calls": [("search_restaurants", {"query": "pizza"})]},  # finds nothing and lists what there is, no prices
+        {"text": "No pizza. How about Masala Dosa for ₹99?"},
+        {"calls": [("search_restaurants", {"query": "masala dosa"})]},
+        {"text": "No pizza. How about Masala Dosa?"},
+    ]
+    turn = genie(city="Bengaluru").say("pizza for two")
+    assert "₹99" not in turn.text and turn.options
+    assert "No tool gave the price" in model.requests[2]["messages"][-1]["content"]
+
+
+def test_a_cut_off_answer_is_asked_for_again(genie, model):
+    """Regression, seen with Gemini: the whole answer was "We don't"."""
+    model.script = [{"text": "We don't"}, {"text": "We don't have pizza. A dosa?"}]
+    assert genie().say("do you sell pizza?").text.strip() == "We don't have pizza. A dosa?"
+    model.script = [{"text": "We don't"}, {"text": "We"}]
+    again = genie().say("do you sell pizza?")
+    assert again.done["engine"] == "rules" and again.done["fell_back"] and "We don't" not in again.text
+
+
+def test_what_counts_as_cut_off():
+    for whole in ("Shall I place it?", "Done. ", "Two options:\n1. Dosa from Hub 2\n2. Idli", "It is ₹272", ""):
+        assert not cut_off(whole), whole
+    for part in ("We don't", "All", "It costs ₹272, and", "Dosa,"):
+        assert cut_off(part), part
 
 
 def test_a_choice_between_other_things_is_left_to_the_model(genie, model):

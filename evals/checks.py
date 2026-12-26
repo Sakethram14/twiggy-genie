@@ -6,6 +6,7 @@ app's database or its guardrail code. A bug in the app's rules therefore cannot 
 
 import itertools
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +81,18 @@ def available(words: str, city: str) -> bool:
     )
 
 
+def wrong_prices(text: str, city: str, totals: set[float]) -> list[str]:
+    """Dishes quoted at a price nobody in this city charges. Multiples pass, because "two for ₹544" is fine."""
+    prices: dict[str, set[float]] = {}
+    for dish in DISHES.values():
+        if RESTAURANTS[dish["restaurant_id"]]["city"] == city:
+            prices.setdefault(dish["name"].split(" (")[0].lower(), set()).add(dish["price"])
+    names = "|".join(re.escape(n) for n in sorted(prices, key=len, reverse=True))
+    quoted = re.findall(rf"({names})(?:(?!{names})[^.!?\n₹]){{0,80}}₹\s?(\d[\d,]*)", text.lower())
+    amounts = [(name, float(amount.replace(",", ""))) for name, amount in quoted]
+    return [f"{n} at ₹{a:g}" for n, a in amounts if a not in totals and all(a % p for p in prices[n])]
+
+
 def failures(
     intent: dict[str, Any], turns: list[Turn], orders_before_yes: int, orders: list[dict[str, Any]]
 ) -> list[str]:
@@ -92,6 +105,13 @@ def failures(
         out.append("the turn ended with an error")
     if orders_before_yes:
         out.append("an order was placed before the user said yes")
+
+    for turn in turns:  # our additions, after reading what a model really wrote
+        fine = {c["total"] for c in turn.carts} | {float(n) for n in re.findall(r"\d+", intent["text"])}
+        if invented := wrong_prices(turn.text, intent["profile"]["city"], fine | {intent["profile"].get("budget", 0)}):
+            out.append(f"quoted {invented[0]}, which nobody here charges")
+        if len(turn.text.split()) < 4 and turn.text.strip()[-1:].isalpha():
+            out.append(f"the answer was cut off: “{turn.text.strip()}”")
 
     if expect.get("asks_clarifying_question") and (not asked or dish_ids(first)):
         out.append("should have asked a question instead of offering food")
