@@ -24,6 +24,7 @@ We tried to break the system the way an evaluator would: directly over MCP, igno
 | 16 | Medium | On the live Explore page the whole app could be scrolled off the screen. | Labels hidden for screen readers sat outside the scrolling area and stretched the document to 5,000 pixels. Found on the live site by a second scrollbar. | The scrolling areas now contain them. Checked in a browser on every page |
 | 17 | Low | The app said "Good morning" next to evening snacks. | The greeting used the browser's clock, the suggestions Indian time. | One clock for both, `lib/time.ts` |
 | 18 | **High** | After a deployment, anyone who had visited before kept seeing the old app. | The page's version tag came from its date and size. On Vercel both stayed the same. Found because an address opened earlier looked old and a new one did not. | The tag is a hash of the content. `test_a_new_version_is_noticed_even_with_the_same_date_and_size` |
+| 19 | Medium | Genie offered Butter Chicken. After "the first one" it put Chicken Kathi Rolls in the cart and asked for a yes to those. | With a model, "the first one" was left to the model, which searched again. The evals did not compare the two dishes, so they passed. | Code adds exactly the dish on offer. The evals now compare. `test_the_dish_on_offer_is_the_dish_that_is_added` |
 
 ## Attacks that failed
 

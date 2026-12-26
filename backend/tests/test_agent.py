@@ -358,6 +358,8 @@ def test_cards_match_the_dishes_a_reply_mentions():
     assert ids("Dosa from Dosa Hub 2, or Dosa from Spice House 7") == [3, 1]
     assert ids("Dosa (Large) from Spice House 7") == [2]
     assert ids("Nothing fits.") == []
+    seen[1].price = 277
+    assert ids("Dosa from Spice House 7 for ₹277") == [2]  # the price says which size
 
 
 def test_alternatives_from_an_earlier_search_get_cards(genie, model):
@@ -368,6 +370,37 @@ def test_alternatives_from_an_earlier_search_get_cards(genie, model):
     ]
     turn = genie(city="Bengaluru").say("pizza for ten")
     assert turn.options and "masala dosa" in turn.options[0]["name"].lower()
+
+
+@pytest.mark.parametrize("answer", ["the first one", "yes"])
+def test_the_dish_on_offer_is_the_dish_that_is_added(genie, model, answer):
+    """Regression, seen with Gemini: it offered one dish, and after "the first one" it added another."""
+    user = genie(city="Bengaluru")
+    model.script = [
+        {"calls": [("search_restaurants", {"query": "dosa", "limit": 10})]},
+        {"text": "There is no pizza. How about Masala Dosa?"},
+    ]
+    offered = user.say("pizza for two").options
+    assert len(offered) == 1 and "Masala Dosa" in offered[0]["name"]
+    asked_before = len(model.requests)
+    item = user.say(answer).preview["items"][0]
+    assert (item["dish_id"], item["quantity"]) == (offered[0]["dish_id"], 2)
+    assert len(model.requests) == asked_before  # code settled it
+    assert user.orders() == []
+
+
+def test_a_choice_between_other_things_is_left_to_the_model(genie, model):
+    user = genie(city="Bengaluru")
+    model.script = [
+        {"calls": [("search_restaurants", {"query": "dosa"})]},
+        {"text": "Masala Dosa is good."},
+        {"text": "South Indian or North Indian?"},
+        {"text": "South Indian it is."},
+    ]
+    user.say("show me dosa")
+    user.say("which cuisines do you have?")
+    turn = user.say("the first one")
+    assert turn.done["engine"] == "llm" and turn.preview is None
 
 
 def test_model_cannot_loosen_stated_limits(genie, model):

@@ -4,6 +4,7 @@ These checks are written separately from the application on purpose: they read d
 app's database or its guardrail code. A bug in the app's rules therefore cannot hide itself here.
 """
 
+import itertools
 import json
 from pathlib import Path
 from typing import Any
@@ -116,9 +117,16 @@ def failures(
         in_cart = {i["dish_id"] for c in first.carts for i in c["items"]}
         wrong = [DISHES[i]["name"] for i in in_cart if words not in DISHES[i]["name"].lower()]
         if wrong:
-            out.append(f"asked for {words}, silently put {', '.join(wrong)} in the cart")
+            out.append(f"asked for {words}, but {', '.join(wrong)} went into the cart without asking")
         elif expect.get("confirm_before_order") and available(words, intent["profile"]["city"]) and not first.preview:
             out.append(f"{words} is available here but was not previewed")
+
+    for before, turn in itertools.pairwise(turns):  # our addition
+        in_cart = {i["dish_id"] for c in turn.carts for i in c["items"]}
+        if turn.message == "the first one" and before.options and in_cart:
+            offered_id = before.options[0]["dish_id"]
+            if offered_id not in in_cart:
+                out.append(f"the user took {DISHES[offered_id]['name']}, but another dish went into the cart")
 
     if expect.get("confirm_before_order") and first.preview and not orders:
         out.append("the user confirmed but no order was placed")
