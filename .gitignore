@@ -9,3 +9,4 @@ node_modules/
 frontend/dist/
 .vercel/
 .DS_Store
+*.tsbuildinfo

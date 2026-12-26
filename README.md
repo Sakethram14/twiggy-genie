@@ -249,5 +249,4 @@ the second yes, and a larger set of real multi-turn conversations to evaluate ag
 [Requirements matrix](docs/REQUIREMENTS_MATRIX.md) · [Decisions](docs/DECISIONS.md) ·
 [Threat model](docs/THREAT_MODEL.md) · [Adversarial review](docs/ADVERSARIAL_REVIEW.md) ·
 [Evaluation report](docs/EVALUATION_REPORT.md) · [Deployment](docs/DEPLOYMENT.md) ·
-[Walkthrough](docs/WALKTHROUGH.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) ·
-[Progress](docs/PROGRESS.md) · [Blockers](docs/BLOCKERS.md)
+[Known limitations](docs/KNOWN_LIMITATIONS.md)
