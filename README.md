@@ -90,7 +90,7 @@ uses Gemini's free tier, so Google may use those messages to improve its product
 - **URL:** `https://twiggy-genie-inky-seven.vercel.app/mcp` (Streamable HTTP, protocol versions up to 2026-07-28 and the older handshake versions)
 - **Header:** `Authorization: Bearer <token>`
 
-In the web app, open *Use Twiggy from another assistant* to create a token for your account. For a throwaway user:
+On the Account page of the web app, under *Use Twiggy from another assistant*, create a token for your account. For a throwaway user:
 
 ```bash
 curl -X POST https://twiggy-genie-inky-seven.vercel.app/api/eval/token -H 'Content-Type: application/json' \
@@ -150,21 +150,24 @@ python -m evals.adversarial --base-url http://localhost:8000    # 15 hostile tas
 python scripts/smoke_live.py --base-url http://localhost:8000   # 22 deployment checks
 ```
 
-All 40 official intents on the **live site**, over the internet, 24 December 2026:
+All 40 official intents on the **live site**, over the internet:
 
 | Engine | Task success | Constraint violations | Tool calls per intent | First answer, median / p95 | Cost per intent |
 | --- | --- | --- | --- | --- | --- |
-| **Gemini 3.5 Flash-Lite** ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51557835509)) | 40/40 | 0/40 | 4.17 | 4.5 / 10.9 s | $0.0033 at paid prices |
-| Rules engine ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)) | 40/40 | 0/40 | 4.78 | 0.4 / 0.5 s | no model called |
+| **Gemini 3.5 Flash-Lite**, 26 December, before the last fixes ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51900641331)) | 37/40 | 0/40 | 4.33 | 4.9 / 12.2 s | $0.0026 at paid prices |
+| Rules engine, 24 December ([run log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51542035362)) | 40/40 | 0/40 | 4.78 | 0.4 / 0.5 s | no model called |
 
 Both engines also pass the 15 hostile tasks and the 22 deployment checks there. The deployment checks run again after every
 deployment.
 
-The first Gemini runs were not perfect: three problems showed up and were fixed, and the full run above came after that.
-The 40 intents are only 12 distinct sentences, both engines were tuned with them in view, and this is one full run of a
-model whose answers vary, measured before the last code changes. So read 40/40 as "the known cases work", not as a general
-success rate. Requests in everyday words are harder: the rules engine manages 6 of our own 10, and the first one we typed for
-Gemini exposed a real gap in search, since fixed. Method, definitions and failure analysis:
+**What the misses taught us.** Reading that run showed Gemini replacing a dish that was not available without asking, stopping
+in the middle of a sentence, and inventing prices for dishes it knew only by name. All three are now caught in code. The ten
+requests concerned, including the three that failed, were run again on the live site afterwards: [10/10](https://github.com/Sakethram14/twiggy-genie/actions/runs/51903481037). There
+has been no full run with Gemini since.
+
+Two earlier full runs scored 40/40 and 39/40, so the model's answers vary from run to run. The 40 intents are only 12 distinct sentences, and both engines were
+tuned with them in view, so none of these numbers is a general success rate. Requests in everyday words are harder: the rules
+engine manages 6 of our own 10. Method, definitions and failure analysis:
 [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
 
 ## Example conversation

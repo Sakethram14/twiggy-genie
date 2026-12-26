@@ -24,21 +24,25 @@ web app uses.
 | p95 | Nearest rank. With 40 samples that is simply the third-slowest one, so treat it as rough |
 | Cost | Provider-reported tokens × the prices you configure. Reported as unknown, never as zero, if either is missing |
 
-Extra checks we added: a named dish must not be silently replaced by another (#5, #8, #12 and similar); limits written in
+Extra checks we added: a named dish must not be replaced by another without asking (#5, #8, #12 and similar); "the first one" must
+add the first dish on offer; every price quoted next to a dish must be one that someone in that city charges; an answer must not
+stop after a word or two; limits written in
 the text but missing from `expect` must hold (#1: 30 minutes, spicy); and a dish that is available must actually reach a
 preview.
 
 ## Results
 
-24 December 2026.
+Full runs of all 40 intents, newest first. The model's answers vary, so one run is a sample and not the score.
 
 | Engine, where | Task success | Violations | Tool calls | First answer mean / median / p95 | Conversation mean / median / p95 | Cost per intent |
 | --- | --- | --- | --- | --- | --- | --- |
-| Gemini 3.5 Flash-Lite, live | 40/40 | 0/40 | 4.17 | 4861 / 4469 / 10918 ms | 6642 / 5940 / 12993 ms | $0.003304 |
+| Gemini 3.5 Flash-Lite, live, 26 Dec ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51900641331)) | 37/40 | 0/40 | 4.33 | 5359 / 4912 / 12170 ms | 5776 / 5418 / 12521 ms | $0.002644 |
+| Gemini 3.5 Flash-Lite, live, 26 Dec, one hour earlier ([log](https://github.com/Sakethram14/twiggy-genie/actions/runs/51897289502)) | 39/40 | 0/40 | 4.22 | 6260 / 5104 / 14159 ms | 9504 / 9836 / 16878 ms | $0.003606 |
+| Gemini 3.5 Flash-Lite, live, 24 Dec | 40/40 | 0/40 | 4.17 | 4861 / 4469 / 10918 ms | 6642 / 5940 / 12993 ms | $0.003304 |
 | Rules engine, live | 40/40 | 0/40 | 4.78 | 424 / 418 / 522 ms | 1106 / 1264 / 1486 ms | no model called |
 | Rules engine, local | 40/40 | 0/40 | 4.78 | 89 / 88 / 135 ms | 221 / 244 / 328 ms | no model called |
 
-- **Gemini:** 4.1 model calls per intent, 394,850 input and 5,486 output tokens in total, no turn where the model failed and
+- **Gemini, 24 December:** 4.1 model calls per intent, 394,850 input and 5,486 output tokens in total, no turn where the model failed and
   the rules engine stepped in. Full table: [`gemini-3.5-flash-lite-live.md`](../evals/results/gemini-3.5-flash-lite-live.md).
   - The cost uses Google's paid prices of 24 December ($0.30 in, $2.50 out per million tokens). The run itself used the free
     tier.
@@ -55,12 +59,32 @@ Adversarial suite: 15/15 with each engine on the live site, and 15/15 locally.
 The model is about ten times slower than the rules engine, because one answer takes several calls to Google, one after the
 other. Two smaller runs earlier that day had first answers of 8 and 11 seconds on average, so expect the times to vary.
 
-## How much 40/40 is worth
+## The 26 December runs, and what they changed
 
-Not as much as it looks. The 40 intents are 12 distinct sentences. The rules engine was developed with them in view, and the
-prompt was improved after watching Gemini fail on some of them. There has been one full run with the model, and its answers
-vary. So this shows that known requests work in every city and that nothing unsafe was offered. It says little about unseen
-phrasing. The zero-violation result is stronger, because those rules do not
+The first run scored 39/40. Its one failure was a named dish replaced by another. More useful was reading all 40 conversations,
+because the checks had missed something: Genie offered one dish, the user said "the first one", and *another* dish went into the
+cart. We moved that choice into code, made the evals compare the two dishes, and ran everything again. That fault was gone, but the
+score was 37/40: the model replaced a named dish twice and cut one answer short. Reading found a second short answer and an
+invented price, which the checks had passed.
+
+| Fault | Example | Why the prompt was not enough | Now in code |
+| --- | --- | --- | --- |
+| Picks a different dish than it offered | Offered Butter Chicken, added Chicken Kathi Rolls (#29) | The model searched again instead of looking back | `Turn._takes_what_was_offered` |
+| Replaces a dish without asking | 10 paneer biryanis became 10 kadai paneers (#5, #15) | A new instruction did not change it | `Toolbox._replaces_what_they_named` |
+| Invents a price | "Hyderabadi Chicken Biryani for ₹320"; nobody there charges that (#40) | It knew the name from `dishes_here`, not the price | `Toolbox.invented_price` |
+| Stops mid-sentence | The whole answer was "We don't" (#10, #17) | It is the provider's stream, not a choice | `cut_off` |
+
+Nothing unsafe was offered in either run, and nothing was ordered without a yes. The new price check was replayed over the 177 answers
+of both runs: it flags the invented prices and nothing else. After the fixes, ten requests were run again on the live site,
+#5, #6, #10, #15, #17, #24, #29, #34, #38 and #40: [10/10](https://github.com/Sakethram14/twiggy-genie/actions/runs/51903481037). All 40 have not been run with Gemini since.
+
+**The lesson:** 40/40 only means that nothing we thought of checking was wrong. Read the conversations.
+
+## How much these scores are worth
+
+Not as much as they look. The 40 intents are 12 distinct sentences. The rules engine was developed with them in view, and the
+prompt was improved after watching Gemini fail on some of them. The model's answers also vary from run to run. So this shows that
+known requests work in every city and that nothing unsafe was offered. It says little about unseen phrasing. The zero-violation result is stronger, because those rules do not
 depend on wording and are tested separately.
 
 ## What the first Gemini runs got wrong
@@ -97,9 +121,7 @@ The two that failed, #107 and #108, were mistakes in our test: no restaurant in 
 fruit dish, so Genie's "not available, how about ..." was right. Both now use a city that has the dish, and have not been run
 with Gemini since.
 
-**The Gemini numbers above are from before the last changes.** They were measured on the morning of 24 December, before
-`dishes_here` and before the changes to understanding, the prompt and the app made later that day. The rules engine and the
-attacks were run again after them: 40/40, no violations, 15/15.
+The rules engine and the attacks are run locally before every push: 40/40, no violations, 15/15.
 
 ## Failure analysis: intent 15
 

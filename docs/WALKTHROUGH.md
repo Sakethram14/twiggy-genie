@@ -14,10 +14,10 @@ understand, not lines to memorise. If you would have decided differently, say so
 | 4 | `services/orders.py` | 100 | How a simulator works without a worker |
 | 5 | `mcp_server.py` | 250 | What a tool is and where the user comes from |
 | 6 | `agent/understand.py`, `agent/state.py` | 420 | How a yes is recognised, how "make it two" resolves |
-| 7 | `agent/tools.py`, `agent/genie.py`, `agent/llm.py` | 620 | What the model may do and what happens when it misbehaves |
+| 7 | `agent/tools.py`, `agent/genie.py`, `agent/llm.py` | 730 | What the model may do and what happens when it misbehaves |
 | 8 | `services/catalog.py`, `agent/rules.py` | 610 | Search, and the engine without a model |
 | 9 | `frontend/src/lib/` and `SignedIn.tsx` | 800 | How the chat stream becomes a screen, and when a yes is awaited |
-| 10 | `tests/test_checkout.py`, `tests/test_agent.py`, `evals/checks.py` | 940 | What is proven, and what is not |
+| 10 | `tests/test_checkout.py`, `tests/test_agent.py`, `evals/checks.py` | 1,050 | What is proven, and what is not |
 
 ## The three questions the brief announces
 
@@ -26,10 +26,13 @@ understand, not lines to memorise. If you would have decided differently, say so
   says can create an order. Anything that changes after the preview makes the id useless. (Section 2.)
 - **How does the agent decide to ask or to act?** In three steps. Code asks when a conversation opens with nothing to go on
   ("something nice"). Otherwise the model chooses: if the user said "order", it picks and previews; if they are looking, it
-  shows up to three options. And whatever it decides, *ordering* always waits for a yes that `is_yes()` accepts. (Section 4.)
-- **One eval failure and what you changed.** Intent 15: "chicken biryani for two" in Delhi put a chicken *roll* in the cart,
-  because search mixed words from the dish and the restaurant *Biryani Express*. Now all words must fit one name. A good
-  second story is "do kar do", number 10 in ADVERSARIAL_REVIEW.md. (Section 5.)
+  shows up to three options. If the dish the user named does not exist, code stops the model from adding something else. And
+  whatever it decides, *ordering* always waits for a yes that `is_yes()` accepts. (Section 4.)
+- **One eval failure and what you changed.** Intent 5, "order 10 paneer biryanis". There are none in Pune, and Gemini put ten
+  kadai paneers in the cart. First we told it not to in the prompt, and the next run did it again. Then we made the Toolbox
+  refuse: if every search for the named dish came back empty, nothing else can be added in that turn, and Genie has to ask. That is
+  the project's main idea in one story: a prompt is a request, code is a rule. A second story is the invented price of ₹320,
+  which the evals had passed. Both are in EVALUATION_REPORT.md under "The 26 December runs". (Section 5.)
 
 ## 1. Rules
 
@@ -88,7 +91,10 @@ Run: `python -m pytest tests/test_agent.py tests/test_understand.py -v`
   ask the model, or use the rules engine. Every action goes through the Toolbox to `/mcp`.
 - **How does "make it two" know what "it" is?** From the cart. One dish: change it. Several: ask which. None: ask what they want.
 - **What if the model ignores its instructions?** It has no `place_order`. If it calls it anyway, `_refusal()` blocks it. Limits
-  are merged in `_apply_limits()`. If it claims an order was placed, the reply is corrected.
+  are merged in `_apply_limits()`. If it claims an order was placed, the reply is corrected. If it quotes a price no tool gave, or
+  stops mid-sentence, `_problem_with()` clears the answer and it must write it again. The second time, the rules engine answers.
+- **"The first one": who decides which dish that is?** Code, in `_takes_what_was_offered()`. The model used to search again and
+  sometimes added another dish.
 - **How are loops bounded?** `agent_max_steps` is 8, each provider call has 30 seconds, each turn 90.
 - **What happens when the provider is down?** One retry, then the rules engine. If the cart was already changed in this turn,
   the rules are *not* run, because they might repeat the change; the user sees the cart instead.
@@ -104,9 +110,13 @@ Run: `python -m evals.run_evals --ids 15 --verbose`
 - **Why not let a model judge?** Whether a dish contains peanuts is a fact. A lookup is cheaper and always right.
 - **Why are the checks not reusing `check_dish`?** A bug there would then hide itself.
 - **Is 40/40 impressive?** Say honestly what it means: 12 distinct sentences, known in advance.
-- **What was your failure?** Intent 15, the chicken roll.
-- **What did the model score, and at what cost?** Gemini 3.5 Flash-Lite: 40/40, no violations, 4.5 s median for the first
-  answer, $0.0033 per intent at paid prices. Add that 6 of the 40 never reach the model, and that it was one run.
+- **What was your failure?** Intent 5, above. With the rules engine it was intent 15: "chicken biryani" found a chicken *roll* at
+  *Biryani Express*, because search mixed words from two names.
+- **What did the model score, and at what cost?** Gemini 3.5 Flash-Lite, three full runs: 40, 39 and 37 of 40, with no
+  violations in any. After the last fixes, the ten affected requests passed 10/10. About 5 s median for
+  the first answer and $0.003 per intent at paid prices. Add that 6 of the 40 never reach the model.
+- **Why did the score go down?** Mostly chance: the model's answers vary, and the same checks gave all three scores. That is why one
+  good run proves little, and why the fixes went into code.
 - **What did the model get wrong at first?** It guessed at "something nice". See "What the first Gemini runs got wrong" in
   EVALUATION_REPORT.md, and be able to tell one of the three stories.
 - **Why this model?** The free tier allows about 500 calls a day. The larger Flash models are reported to allow only 20.

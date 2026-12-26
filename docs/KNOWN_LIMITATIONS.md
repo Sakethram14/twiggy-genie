@@ -26,6 +26,10 @@
 - Limits are read by patterns, so an unusual phrasing can be missed. What was understood is always shown above the message
   box.
 
+**What Genie writes**
+- Prices in the text are checked against the tools. Ratings and delivery times in the text are not. The cards, cart and preview
+  always show the real values.
+
 **Voice**
 - Works where the browser has speech recognition: Chrome, Edge and Safari, not Firefox. Checked with a simulated engine in
   automated tests; accents and noise depend on the browser.

@@ -77,3 +77,8 @@ sell, and hotlinks break. Each drawing is worked out from the dish's name, so it
 
 **23. No group orders.** A shared cart needs an answer to "whose allergies apply?". The safe answers are either very strict or
 need a cart per person, and a rushed version would weaken the one guarantee that matters here.
+
+**24. Code reads what the model wrote before it stands.** Prices next to a dish are compared with what the tools returned, and an
+answer that stops mid-sentence is noticed. The model gets one chance to correct it, then the rules engine answers. Cost: the
+user may see text disappear and come back, and a rare false alarm costs one more model call. It covers prices, not every claim: a
+wrong rating or delivery time in the text would pass, which is why the cards and the cart always show the real ones.
